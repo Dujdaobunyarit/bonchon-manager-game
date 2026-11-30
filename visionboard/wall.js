@@ -1,0 +1,314 @@
+// Vision Board 2027 wall. Data lives in Supabase schema vb (supabase/visionboard.sql); this page only calls the vb_* functions.
+const DEPTS = ["Marketing", "HR", "Training", "Operations", "Finance", "R&D", "อื่น ๆ"];
+const CHIPC = { "Marketing": "var(--yellow)", "HR": "var(--pink)", "Training": "var(--mint)", "Operations": "var(--sky)", "Finance": "var(--peach)", "R&D": "var(--lilac)" };
+const $ = (id) => document.getElementById(id);
+const CFG = window.MM_CONFIG || {};
+const BUCKET = "visionboard";
+const S = { boards: new Map(), filter: "ทั้งหมด", mode: "river", openId: null, loaded: false };
+let sb = null, pickedFile = null, adminToken = null;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- this device's key ---------- */
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
+let KEY = store("vb_key");
+if (!KEY || !/^[0-9a-f-]{36}$/.test(KEY)) { KEY = crypto.randomUUID(); store("vb_key", KEY); }
+try { adminToken = sessionStorage.getItem("vb_admin"); } catch {}
+const imgUrl = (img) => img ? CFG.supabaseUrl + "/storage/v1/object/public/" + BUCKET + "/" + img : "";
+
+/* ---------- chips & selects ---------- */
+function buildChips() {
+  const c = $("chips"); c.textContent = "";
+  ["ทั้งหมด", ...DEPTS].forEach((d) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = d; b.style.setProperty("--c", CHIPC[d] || "var(--paper)");
+    b.setAttribute("aria-pressed", String(S.filter === d));
+    b.onclick = () => { S.filter = d; buildChips(); layout(); };
+    c.append(b);
+  });
+  const sel = $("dept");
+  if (!sel.options.length) {
+    const o0 = new Option("เลือกแผนก", ""); o0.disabled = true; o0.selected = true; sel.add(o0);
+    DEPTS.forEach((d) => sel.add(new Option(d, d)));
+  }
+}
+
+/* ---------- stage ---------- */
+let W = 0, H = 0;
+function resize() { const r = $("boats").getBoundingClientRect(); W = r.width; H = r.height; layout(); }
+const boatEls = new Map();
+let placed = [];
+function hash(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return (h >>> 0) / 4294967295; }
+function mine() { for (const b of S.boards.values()) if (b.mine) return b; return null; }
+function visibleBoards() {
+  return [...S.boards.values()].filter((b) => S.filter === "ทั้งหมด" || b.dept === S.filter).sort((a, b) => a.at - b.at);
+}
+function makeBoat(id) {
+  const el = document.createElement("button");
+  el.type = "button"; el.className = "boat";
+  el.innerHTML = '<img class="pin" src="web-assets/pin.png" alt="" draggable="false"><div class="card"><img class="ph" alt="" draggable="false"><div class="cap"><b></b><i></i></div></div><span class="hearts" hidden></span>';
+  el.onclick = () => openDetail(id);
+  const img = el.querySelector(".ph");
+  img.onerror = () => { img.removeAttribute("src"); };
+  $("boats").append(el); boatEls.set(id, el); return el;
+}
+function fillBoat(el, b) {
+  const img = el.querySelector(".ph"), src = imgUrl(b.img);
+  if (src && img.getAttribute("src") !== src) img.src = src;
+  el.querySelector(".cap b").textContent = b.name || "ไม่ระบุชื่อ";
+  el.querySelector(".cap i").textContent = b.dept || "";
+  el.setAttribute("aria-label", "เปิดบอร์ดของ " + (b.name || "") + " " + (b.dept || ""));
+  el.classList.toggle("mine", !!b.mine);
+  const h = el.querySelector(".hearts");
+  h.hidden = !b.hearts; h.textContent = "♥ " + b.hearts;
+}
+function layout() {
+  const list = visibleBoards();
+  const ids = new Set(list.map((b) => b.id));
+  for (const [id, el] of boatEls) if (!ids.has(id)) { el.remove(); boatEls.delete(id); }
+  const n = list.length, lanes = Math.max(1, Math.min(5, Math.ceil(n / 3)));
+  const perLane = Array.from({ length: lanes }, () => []);
+  list.forEach((b, i) => perLane[i % lanes].push(b.id));
+  placed = [];
+  perLane.forEach((laneIds, li) => laneIds.forEach((id, k) => {
+    placed.push({ id, depth: lanes === 1 ? 0.6 : li / (lanes - 1), off: k / laneIds.length + li * 0.37 + hash(id) * 0.1, ph: hash(id + "p") * 6.28 });
+  }));
+  const rings = Math.max(1, Math.ceil(n / 14));
+  placed.forEach((p, i) => { p.oRing = i % rings; p.oRings = rings; });
+  const ringCount = Array(rings).fill(0); placed.forEach((p) => ringCount[p.oRing]++);
+  const seen = Array(rings).fill(0); placed.forEach((p) => { p.oA = seen[p.oRing]++ / ringCount[p.oRing]; });
+  for (const b of list) fillBoat(boatEls.get(b.id) || makeBoat(b.id), b);
+  $("count").textContent = S.boards.size ? "ปักแล้ว " + S.boards.size + " บอร์ด" : "ลอยฝัน 2027";
+  const empty = $("empty");
+  if (!S.loaded) return;
+  empty.hidden = n > 0;
+  empty.textContent = S.boards.size ? "แผนกนี้ยังไม่มีบอร์ด" : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
+}
+function tick(now) {
+  const t = reduce ? 0 : now / 1000, base = W * 0.1;
+  for (const p of placed) {
+    const el = boatEls.get(p.id); if (!el) continue;
+    let x, y, sc, rot, z;
+    if (S.mode === "river") {
+      sc = 0.8 + p.depth * 0.3;
+      const speed = 0.007 + p.depth * 0.006, L = 1.3, u = (((p.off + t * speed) % 1) + 1) % 1;
+      x = (u * L - 0.15) * W;
+      y = H * (0.36 + p.depth * 0.42) + Math.sin(t * 1.1 + p.ph) * H * 0.008;
+      rot = Math.sin(t * 0.7 + p.ph) * 7;
+      z = 10 + Math.round(p.depth * 100);
+    } else {
+      const ringR = 1 - p.oRing / (p.oRings + 0.5);
+      const a = p.oA * 6.283 + t * (0.12 - p.oRing * 0.02) * (p.oRing % 2 ? -1 : 1);
+      const d = (Math.sin(a) + 1) / 2;
+      sc = 0.55 + d * 0.55;
+      x = W * 0.5 + Math.cos(a) * W * 0.4 * ringR;
+      y = H * 0.58 + Math.sin(a) * H * 0.2 * ringR + H * 0.12 * (1 - ringR) + Math.sin(t * 1.4 + p.ph) * H * 0.01;
+      rot = Math.sin(t * 0.9 + p.ph) * 8 + Math.cos(a) * 6;
+      z = 10 + Math.round(d * 100);
+    }
+    const w = base * sc;
+    el.style.width = w + "px";
+    el.style.fontSize = Math.max(7, w * 0.085) + "px";
+    el.style.zIndex = z;
+    el.style.transform = `translate(${x - w / 2}px, ${y - w * 0.55}px) rotate(${rot}deg)`;
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- mode, fullscreen, overlays ---------- */
+$("mode").onclick = () => { S.mode = S.mode === "river" ? "orbit" : "river"; $("mode").textContent = "โหมด: " + (S.mode === "river" ? "ลอยไปมา" : "หมุนวน"); };
+$("full").onclick = async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await $("stage").requestFullscreen(); }
+  catch { $("full").textContent = "เต็มจอใช้ไม่ได้ในเบราว์เซอร์นี้"; }
+};
+document.addEventListener("fullscreenchange", () => setTimeout(resize, 50));
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { hide("upOv"); hide("dtOv"); hide("adOv"); }
+  if ((e.key === "f" || e.key === "F") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) $("full").click();
+});
+function show(ov) { $(ov).hidden = false; }
+function hide(ov) { $(ov).hidden = true; if (ov === "dtOv") S.openId = null; }
+document.querySelectorAll("[data-close]").forEach((b) => b.onclick = () => hide(b.closest(".overlay").id));
+document.querySelectorAll(".overlay").forEach((o) => o.addEventListener("click", (e) => { if (e.target === o) hide(o.id); }));
+function setMsg(id, text, err) { const m = $(id); m.textContent = text; m.classList.toggle("err", !!err); }
+
+/* ---------- server ---------- */
+async function rpc(fn, args) {
+  if (!sb) throw new Error("offline");
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw error;
+  if (data && data.error) { const e = new Error(data.error); e.user = true; throw e; }
+  return data;
+}
+let loading = null, again = false;
+async function refresh() {
+  if (loading) { again = true; return loading; }
+  loading = (async () => {
+    try {
+      const data = await rpc("vb_list", { p_key: KEY });
+      S.boards = new Map((data.boards || []).map((b) => [b.id, b]));
+      S.loaded = true; $("note").hidden = true;
+      layout(); if (S.openId) renderDetail();
+    } catch {
+      $("note").hidden = false; $("note").textContent = "เชื่อมต่อไม่ได้ กำลังลองใหม่…";
+      if (!S.loaded) $("empty").textContent = "เชื่อมต่อข้อมูลไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
+    }
+  })();
+  await loading; loading = null;
+  if (again) { again = false; refresh(); }
+}
+let rt = null;
+function soon() { clearTimeout(rt); rt = setTimeout(refresh, 300); }
+
+/* ---------- upload ---------- */
+$("openUpload").onclick = () => {
+  setMsg("upMsg", "");
+  const m = mine();
+  if (m) { $("name").value = m.name; $("dept").value = m.dept; $("word").value = m.word; $("goal").value = m.goal; }
+  else { const n = store("vb_name"); if (n && !$("name").value) $("name").value = n; }
+  $("delBtn").hidden = !m;
+  show("upOv");
+};
+$("file").onchange = () => {
+  const f = $("file").files[0]; if (!f) return;
+  pickedFile = f;
+  $("preview").src = URL.createObjectURL(f); $("preview").hidden = false; $("dropText").textContent = f.name;
+};
+async function shrink(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch {
+    src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+  }
+  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
+  const s = Math.min(1, 1600 / Math.max(w0, h0));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+  if (!blob) throw new Error("encode");
+  return { blob, w: c.width, h: c.height };
+}
+$("upForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("name").value.trim(), dept = $("dept").value, m = mine();
+  if (!name || !dept) return setMsg("upMsg", "ใส่ชื่อเล่นและเลือกแผนกก่อน", true);
+  if (!pickedFile && !m) return setMsg("upMsg", "เลือกรูป Vision Board ก่อน", true);
+  $("upBtn").disabled = true; setMsg("upMsg", "กำลังปักบอร์ด…");
+  try {
+    let img = m?.img, w = m?.w || 4, h = m?.h || 3;
+    if (pickedFile) {
+      let r;
+      try { r = await shrink(pickedFile); } catch { throw Object.assign(new Error("ใช้รูปแบบ JPG หรือ PNG"), { user: true }); }
+      const path = crypto.randomUUID() + ".jpg";
+      const { error } = await sb.storage.from(BUCKET).upload(path, r.blob, { contentType: "image/jpeg", upsert: false });
+      if (error) throw Object.assign(new Error("อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง"), { user: true });
+      img = path; w = r.w; h = r.h;
+    }
+    await rpc("vb_save", { p_key: KEY, p_body: { name, dept, word: $("word").value.trim(), goal: $("goal").value.trim(), img, w, h } });
+    store("vb_name", name);
+    pickedFile = null; $("file").value = ""; $("preview").hidden = true; $("dropText").textContent = "แตะเพื่อเลือกรูป Vision Board (JPG / PNG)";
+    setMsg("upMsg", "ปักบอร์ดของคุณแล้ว");
+    await refresh();
+    setTimeout(() => hide("upOv"), 800);
+  } catch (err) {
+    setMsg("upMsg", err.user ? err.message : "บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่", true);
+  } finally { $("upBtn").disabled = false; }
+};
+let delArmed = false;
+$("delBtn").onclick = async () => {
+  if (!delArmed) { delArmed = true; $("delBtn").textContent = "กดอีกครั้งเพื่อยืนยันการลบ"; setTimeout(() => { delArmed = false; $("delBtn").textContent = "ลบบอร์ดของฉัน"; }, 4000); return; }
+  try { await rpc("vb_delete_mine", { p_key: KEY }); setMsg("upMsg", "ลบบอร์ดแล้ว"); await refresh(); setTimeout(() => hide("upOv"), 700); }
+  catch { setMsg("upMsg", "ลบไม่สำเร็จ ลองใหม่อีกครั้ง", true); }
+};
+
+/* ---------- detail: hearts & comments ---------- */
+function openDetail(id) { S.openId = id; setMsg("dtMsg", ""); renderDetail(); show("dtOv"); }
+function renderDetail() {
+  const b = S.boards.get(S.openId); if (!b) { hide("dtOv"); return; }
+  const img = $("dtImg"), src = imgUrl(b.img);
+  if (img.getAttribute("src") !== src) img.src = src;
+  img.alt = "Vision Board ของ " + b.name;
+  $("dtName").textContent = b.name; $("dtDept").textContent = b.dept;
+  $("dtWord").textContent = b.word ? "One Word: " + b.word : "";
+  $("dtGoal").textContent = b.goal || "";
+  $("dtHeart").setAttribute("aria-pressed", String(!!b.liked));
+  $("dtHeart").textContent = "♥ " + (b.liked ? "ส่งกำลังใจแล้ว" : "ส่งกำลังใจ") + (b.hearts ? " · " + b.hearts : "");
+  $("cName").hidden = !!store("vb_name");
+  $("dtAdmin").hidden = !adminToken;
+  const box = $("dtComments"); box.textContent = "";
+  if (!b.comments.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "ยังไม่มีคอมเมนต์ เป็นคนแรกที่ส่งคำเชียร์"; box.append(p); }
+  for (const c of b.comments) {
+    const d = document.createElement("div"); d.className = "c";
+    const a = document.createElement("div"); a.className = "a";
+    const who = document.createElement("span"); who.textContent = c.name; a.append(who);
+    if (c.mine || adminToken) {
+      const del = document.createElement("button"); del.type = "button"; del.textContent = "ลบ";
+      del.onclick = () => removeComment(c);
+      a.append(del);
+    }
+    const t = document.createElement("p"); t.className = "t"; t.textContent = c.body;
+    d.append(a, t); box.append(d);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+$("dtHeart").onclick = async () => {
+  const b = S.boards.get(S.openId); if (!b) return;
+  b.liked = !b.liked; b.hearts += b.liked ? 1 : -1; renderDetail(); layout();
+  try { await rpc("vb_heart", { p_key: KEY, p_board: b.id }); } catch { setMsg("dtMsg", "ส่งหัวใจไม่สำเร็จ", true); }
+  soon();
+};
+$("cForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = $("cText").value.trim(); if (!body) return;
+  const name = store("vb_name") || $("cName").value.trim() || mine()?.name || "";
+  if (!name) { $("cName").hidden = false; $("cName").focus(); return setMsg("dtMsg", "ใส่ชื่อเล่นก่อนส่งคอมเมนต์", true); }
+  store("vb_name", name);
+  $("cText").value = ""; setMsg("dtMsg", "");
+  try { await rpc("vb_comment", { p_key: KEY, p_board: S.openId, p_name: name, p_body: body }); }
+  catch (err) { $("cText").value = body; setMsg("dtMsg", err.user ? err.message : "ส่งคอมเมนต์ไม่สำเร็จ", true); }
+  refresh();
+};
+async function removeComment(c) {
+  try {
+    if (c.mine) await rpc("vb_comment_delete", { p_key: KEY, p_id: c.id });
+    else await rpc("vb_admin_delete", { p_token: adminToken, p_board: null, p_comment: c.id });
+  } catch (err) { setMsg("dtMsg", err.user ? err.message : "ลบคอมเมนต์ไม่สำเร็จ", true); }
+  refresh();
+}
+
+/* ---------- organiser (open the page with #admin) ---------- */
+let adArmed = false;
+$("dtAdmin").onclick = async () => {
+  if (!adArmed) { adArmed = true; $("dtAdmin").textContent = "กดอีกครั้งเพื่อลบบอร์ดนี้"; setTimeout(() => { adArmed = false; $("dtAdmin").textContent = "แอดมิน: ลบบอร์ดนี้"; }, 4000); return; }
+  try { await rpc("vb_admin_delete", { p_token: adminToken, p_board: S.openId, p_comment: null }); hide("dtOv"); }
+  catch (err) { setMsg("dtMsg", err.user ? err.message : "ลบไม่สำเร็จ", true); }
+  refresh();
+};
+$("adForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const j = await sb.rpc("mm_login", { p_id: $("adId").value, p_password: $("adPw").value });
+    if (j.error || !j.data?.admin) return setMsg("adMsg", j.data?.error || "ต้องใช้บัญชีแอดมิน", true);
+    adminToken = j.data.token; try { sessionStorage.setItem("vb_admin", adminToken); } catch {}
+    $("adPw").value = ""; setMsg("adMsg", "เข้าโหมดแอดมินแล้ว เปิดบอร์ดเพื่อลบได้");
+    setTimeout(() => hide("adOv"), 900);
+  } catch { setMsg("adMsg", "ล็อกอินไม่สำเร็จ", true); }
+};
+function checkHash() { if (location.hash === "#admin" && !adminToken) show("adOv"); }
+addEventListener("hashchange", checkHash);
+
+/* ---------- start ---------- */
+buildChips();
+new ResizeObserver(resize).observe($("stage"));
+resize();
+requestAnimationFrame(tick);
+if (window.supabase && CFG.supabaseUrl) {
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  sb.channel("vb-tick").on("postgres_changes", { event: "UPDATE", schema: "public", table: "vb_tick" }, soon).subscribe();
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  checkHash();
+} else {
+  $("empty").textContent = "โหลดระบบไม่สำเร็จ ลองเปิดหน้าใหม่";
+}
