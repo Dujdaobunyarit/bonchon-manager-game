@@ -143,6 +143,8 @@ textarea { resize: vertical; min-height: 60px; }
 .trow select, .trow textarea { width: 100%; box-sizing: border-box; }
 .trow label { min-width: 0; }
 .msg:empty { display: none; }
+.adminEntry { display: flex; justify-content: center; }
+.adminEntry .btn { font-size: 14px; background: rgba(255,255,255,.85); }
 .present { position: fixed; inset: 0; z-index: 600; background: #18213b; color: #fff; display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; overflow: auto;
   padding: max(20px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px)); }
 .present h2 { font-family: var(--display); font-weight: 600; font-size: clamp(26px, 4vw, 56px); margin: 0; line-height: 1.15; text-wrap: balance; }
@@ -208,6 +210,8 @@ textarea { resize: vertical; min-height: 60px; }
       <div class="actions"><button class="btn primary" type="submit" id="tBtn">ส่งให้แอดมิน</button></div>
     </form>
   </section>
+
+  <div class="adminEntry"><button class="btn" id="adOpen" type="button">🔒 แอดมิน: สลับโหมด / ดูผลทีม</button></div>
 </div>
 
 <div class="overlay" id="upOv" hidden>

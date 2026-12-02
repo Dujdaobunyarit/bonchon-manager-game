@@ -152,7 +152,7 @@ async function refresh() {
       if (S.siteMode === "personal") {
         const data = await rpc("vb_list", { p_key: KEY });
         S.boards = new Map((data.boards || []).map((b) => [b.id, b]));
-        layout(); if (S.openId) renderDetail();
+        S.loaded = true; layout(); if (S.openId) renderDetail();
       }
       S.loaded = true; $("note").hidden = true;
       if (S.siteMode === "team") { renderTeamChips(); if (S.lockedNow) loadMyPlan(); if (adminToken) refreshPlans(); }
@@ -303,6 +303,7 @@ $("adForm").onsubmit = async (e) => {
     setTimeout(() => hide("adOv"), 900);
   } catch { setMsg("adMsg", "ล็อกอินไม่สำเร็จ", true); }
 };
+$("adOpen").onclick = () => { setMsg("adMsg", ""); show("adOv"); setTimeout(() => $("adId").focus(), 50); };
 function checkHash() { if (location.hash === "#admin" && !adminToken) show("adOv"); }
 addEventListener("hashchange", checkHash);
 
@@ -322,7 +323,7 @@ function applyMode() {
 }
 function adminUI() {
   const team = S.siteMode === "team";
-  $("adminBar").hidden = !adminToken;
+  $("adminBar").hidden = !adminToken; $("adOpen").hidden = !!adminToken;
   $("mdPersonal").setAttribute("aria-pressed", String(!team));
   $("mdTeam").setAttribute("aria-pressed", String(team));
   $("openPresent").hidden = !team || !adminToken;
