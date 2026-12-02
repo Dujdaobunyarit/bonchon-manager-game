@@ -4,7 +4,7 @@ const CHIPC = { "Marketing": "var(--yellow)", "HR": "var(--pink)", "Training": "
 const $ = (id) => document.getElementById(id);
 const CFG = window.MM_CONFIG || {};
 const BUCKET = "visionboard";
-const S = { boards: new Map(), filter: "ทั้งหมด", mode: "river", openId: null, loaded: false };
+const S = { boards: new Map(), filter: "ทั้งหมด", mode: "river", openId: null, loaded: false, siteMode: null, done: [], myDept: null, lockedNow: false, prIdx: 0 };
 let sb = null, pickedFile = null, adminToken = null;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -77,7 +77,7 @@ function layout() {
   const ringCount = Array(rings).fill(0); placed.forEach((p) => ringCount[p.oRing]++);
   const seen = Array(rings).fill(0); placed.forEach((p) => { p.oA = seen[p.oRing]++ / ringCount[p.oRing]; });
   for (const b of list) fillBoat(boatEls.get(b.id) || makeBoat(b.id), b);
-  $("count").textContent = S.boards.size ? "ปักแล้ว " + S.boards.size + " บอร์ด" : "ลอยฝัน 2027";
+  $("count").textContent = S.boards.size ? "ปักแล้ว " + S.boards.size + " บอร์ด" : "Vision Board 2027";
   const empty = $("empty");
   if (!S.loaded) return;
   empty.hidden = n > 0;
@@ -122,7 +122,8 @@ $("full").onclick = async () => {
 };
 document.addEventListener("fullscreenchange", () => setTimeout(resize, 50));
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { hide("upOv"); hide("dtOv"); hide("adOv"); }
+  if (e.key === "Escape") { hide("upOv"); hide("dtOv"); hide("adOv"); hide("prOv"); }
+  if (!$("prOv").hidden && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { S.prIdx = (S.prIdx + (e.key === "ArrowRight" ? 1 : 5)) % 6; renderPresent(); }
   if ((e.key === "f" || e.key === "F") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) $("full").click();
 });
 function show(ov) { $(ov).hidden = false; }
@@ -144,10 +145,17 @@ async function refresh() {
   if (loading) { again = true; return loading; }
   loading = (async () => {
     try {
-      const data = await rpc("vb_list", { p_key: KEY });
-      S.boards = new Map((data.boards || []).map((b) => [b.id, b]));
+      const m = await rpc("vb_mode", {});
+      S.done = m.done || [];
+      const next = m.mode === "team" ? "team" : "personal";
+      if (next !== S.siteMode) { S.siteMode = next; applyMode(); }
+      if (S.siteMode === "personal") {
+        const data = await rpc("vb_list", { p_key: KEY });
+        S.boards = new Map((data.boards || []).map((b) => [b.id, b]));
+        layout(); if (S.openId) renderDetail();
+      }
       S.loaded = true; $("note").hidden = true;
-      layout(); if (S.openId) renderDetail();
+      if (S.siteMode === "team") { renderTeamChips(); if (S.lockedNow) loadMyPlan(); if (adminToken) refreshPlans(); }
     } catch {
       $("note").hidden = false; $("note").textContent = "เชื่อมต่อไม่ได้ กำลังลองใหม่…";
       if (!S.loaded) $("empty").textContent = "เชื่อมต่อข้อมูลไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
@@ -290,12 +298,189 @@ $("adForm").onsubmit = async (e) => {
     const j = await sb.rpc("mm_login", { p_id: $("adId").value, p_password: $("adPw").value });
     if (j.error || !j.data?.admin) return setMsg("adMsg", j.data?.error || "ต้องใช้บัญชีแอดมิน", true);
     adminToken = j.data.token; try { sessionStorage.setItem("vb_admin", adminToken); } catch {}
-    $("adPw").value = ""; setMsg("adMsg", "เข้าโหมดแอดมินแล้ว เปิดบอร์ดเพื่อลบได้");
+    $("adPw").value = ""; setMsg("adMsg", "เข้าโหมดแอดมินแล้ว");
+    adminUI(); if (S.siteMode === "team") refreshPlans();
     setTimeout(() => hide("adOv"), 900);
   } catch { setMsg("adMsg", "ล็อกอินไม่สำเร็จ", true); }
 };
 function checkHash() { if (location.hash === "#admin" && !adminToken) show("adOv"); }
 addEventListener("hashchange", checkHash);
+
+/* ---------- site mode: personal wall or team worksheet ---------- */
+const TEAM_DEPTS = DEPTS.slice(0, 6);
+const ROWC = ["var(--yellow)", "var(--pink)", "var(--mint)"];
+const FIELDS = [["to", "ให้แผนก"], ["pain", "Pain Point"], ["resolution", "Resolution"], ["result", "Result ที่วัดได้"], ["by", "ภายใน"], ["owner", "Owner"]];
+S.myDept = store("vb_dept");
+function applyMode() {
+  const team = S.siteMode === "team";
+  $("stage").hidden = team; $("bar").hidden = team; $("team").hidden = !team; $("openUpload").hidden = team;
+  $("hMain").textContent = team ? "Team Vision Board" : "Vision Board";
+  $("subT").textContent = team ? "ตัวแทนแต่ละแผนกกรอก 3 ข้อที่จะทำให้แผนกอื่น พร้อม Result และกำหนดเวลา"
+    : "อัปโหลด Vision Board ของคุณ แล้วปักหมุดลอยไปกับเพื่อน ๆ ทุกแผนก";
+  if (team) { hide("upOv"); hide("dtOv"); buildTeamUI(); } else { hide("prOv"); setTimeout(resize, 60); }
+  adminUI();
+}
+function adminUI() {
+  const team = S.siteMode === "team";
+  $("adminBar").hidden = !adminToken;
+  $("mdPersonal").setAttribute("aria-pressed", String(!team));
+  $("mdTeam").setAttribute("aria-pressed", String(team));
+  $("openPresent").hidden = !team || !adminToken;
+  if (S.openId) renderDetail();
+}
+let rowsBuilt = false;
+function buildTeamUI() {
+  if (!rowsBuilt) { buildRows(); rowsBuilt = true; }
+  selectDept(S.myDept, false);
+}
+function renderTeamChips() {
+  const c = $("tDepts"); c.textContent = "";
+  TEAM_DEPTS.forEach((d) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.style.setProperty("--c", CHIPC[d]);
+    b.textContent = d + (S.done.includes(d) ? " ✓" : "");
+    b.setAttribute("aria-pressed", String(S.myDept === d));
+    b.onclick = () => selectDept(d, true);
+    c.append(b);
+  });
+}
+function buildRows() {
+  const box = $("tRows");
+  for (let i = 0; i < 3; i++) {
+    const d = document.createElement("div"); d.className = "trow"; d.style.setProperty("--c", ROWC[i]);
+    d.innerHTML = '<div class="th">ข้อ ' + (i + 1) + '</div><div class="tg">' +
+      '<label>ให้แผนก<select data-f="to"></select></label>' +
+      '<label>ภายใน (เดือน/ปี)<input type="text" data-f="by" maxlength="40" placeholder="เช่น มี.ค. 70"></label>' +
+      '<label class="wide">Pain Point ที่เขาเจอ (เรื่อง process)<textarea data-f="pain" maxlength="200" placeholder="เช่น คนขาด / Turnover สูง"></textarea></label>' +
+      '<label class="wide">Resolution เราจะ...<textarea data-f="resolution" maxlength="240" placeholder="เช่น เปิดรับสมัครเชิงรุก + ตรวจสุขภาพเร็วขึ้น"></textarea></label>' +
+      '<label class="wide">Result ที่วัดได้<input type="text" data-f="result" maxlength="200" placeholder="เช่น เติมคนได้ 95% ตลอดปี"></label>' +
+      '<label>Owner<input type="text" data-f="owner" maxlength="60" placeholder="เช่น HR Manager"></label></div>';
+    box.append(d);
+  }
+}
+const fieldEl = (i, f) => $("tRows").children[i].querySelector('[data-f="' + f + '"]');
+function fillToOptions() {
+  for (let i = 0; i < 3; i++) {
+    const sel = fieldEl(i, "to"), cur = sel.value;
+    sel.textContent = "";
+    const o0 = new Option("เลือกแผนก", ""); o0.disabled = true; sel.add(o0);
+    TEAM_DEPTS.filter((d) => d !== S.myDept).forEach((d) => sel.add(new Option(d, d)));
+    sel.value = cur && cur !== S.myDept ? cur : ""; if (!sel.value) sel.selectedIndex = 0;
+  }
+}
+function selectDept(d, click) {
+  S.myDept = TEAM_DEPTS.includes(d) ? d : null;
+  if (click && S.myDept) store("vb_dept", S.myDept);
+  renderTeamChips();
+  $("tForm").hidden = !S.myDept; $("tLock").textContent = ""; S.lockedNow = false;
+  if (!S.myDept) return;
+  $("tMine").textContent = S.myDept; fillToOptions(); setMsg("tMsg", "");
+  loadMyPlan();
+}
+async function loadMyPlan() {
+  const d = S.myDept; if (!d) return;
+  let r; try { r = await rpc("vb_team_mine", { p_key: KEY, p_dept: d }); } catch { return; }
+  if (S.myDept !== d) return;
+  S.lockedNow = !!r.locked;
+  const lock = $("tLock");
+  lock.classList.toggle("err", !!r.locked);
+  lock.textContent = r.locked ? "แผนก " + d + " ส่งแล้วโดย " + r.rep + " จากเครื่องอื่น ถ้าต้องแก้ไขให้แจ้งแอดมิน"
+    : r.mine ? "ส่งให้แอดมินแล้ว แก้ไขแล้วกดส่งใหม่ได้" : "";
+  $("tForm").querySelectorAll("input,textarea,select,button[type=submit]").forEach((e) => { e.disabled = !!r.locked; });
+  if (r.mine) {
+    $("tRep").value = r.rep;
+    r.rows.forEach((row, i) => FIELDS.forEach(([f]) => { fieldEl(i, f).value = row[f] || ""; }));
+  } else if (!r.locked && !$("tRep").value) $("tRep").value = store("vb_name") || "";
+}
+$("tForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!S.myDept) return;
+  const rep = $("tRep").value.trim();
+  if (!rep) { $("tRep").focus(); return setMsg("tMsg", "ใส่ชื่อเล่นผู้กรอกก่อน", true); }
+  const rows = [];
+  for (let i = 0; i < 3; i++) {
+    const o = {};
+    for (const [f, label] of FIELDS) {
+      o[f] = fieldEl(i, f).value.trim();
+      if (!o[f]) { fieldEl(i, f).focus(); return setMsg("tMsg", "ข้อ " + (i + 1) + " ยังไม่ได้กรอก: " + label, true); }
+    }
+    rows.push(o);
+  }
+  $("tBtn").disabled = true; setMsg("tMsg", "กำลังส่ง…");
+  try {
+    await rpc("vb_team_save", { p_key: KEY, p_body: { dept: S.myDept, rep, rows } });
+    store("vb_name", rep);
+    setMsg("tMsg", "ส่งให้แอดมินแล้ว ขอบคุณค่ะ");
+    await refresh(); loadMyPlan();
+  } catch (err) { setMsg("tMsg", err.user ? err.message : "ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่", true); }
+  finally { $("tBtn").disabled = false; }
+};
+
+/* ---------- admin: switch mode, present each department ---------- */
+function adMsg(t) { $("abMsg").textContent = t || ""; }
+function adminFail(err) {
+  if (err.user && /แอดมิน/.test(err.message)) { adminToken = null; try { sessionStorage.removeItem("vb_admin"); } catch {} adminUI(); hide("prOv"); show("adOv"); setMsg("adMsg", "หมดเวลาแอดมิน ล็อกอินใหม่อีกครั้ง", true); }
+  else adMsg(err.user ? err.message : "ทำไม่สำเร็จ ลองใหม่อีกครั้ง");
+}
+async function setSiteMode(m) {
+  if (S.siteMode === m) return;
+  adMsg("");
+  try { await rpc("vb_set_mode", { p_token: adminToken, p_mode: m }); } catch (err) { return adminFail(err); }
+  refresh();
+}
+$("mdPersonal").onclick = () => setSiteMode("personal");
+$("mdTeam").onclick = () => setSiteMode("team");
+$("adOut").onclick = () => { adminToken = null; try { sessionStorage.removeItem("vb_admin"); } catch {} hide("prOv"); adminUI(); };
+let plans = [];
+const planOf = (d) => plans.find((p) => p.dept === d);
+async function refreshPlans() {
+  if (!adminToken) return;
+  try { const r = await rpc("vb_team_admin_list", { p_token: adminToken }); plans = r.plans || []; }
+  catch (err) { return adminFail(err); }
+  if (!$("prOv").hidden) renderPresent();
+}
+$("openPresent").onclick = async () => {
+  await refreshPlans();
+  const first = TEAM_DEPTS.findIndex((d) => planOf(d));
+  S.prIdx = first < 0 ? 0 : first;
+  show("prOv"); renderPresent();
+};
+function renderPresent() {
+  const d = TEAM_DEPTS[S.prIdx], p = planOf(d);
+  const tabs = $("prTabs"); tabs.textContent = "";
+  TEAM_DEPTS.forEach((x, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.style.setProperty("--c", CHIPC[x]);
+    b.textContent = x + (planOf(x) ? " ✓" : "");
+    b.setAttribute("aria-pressed", String(i === S.prIdx));
+    b.onclick = () => { S.prIdx = i; renderPresent(); };
+    tabs.append(b);
+  });
+  $("prTitle").textContent = "แผนก " + d + " จะทำอะไรให้แผนกอื่น";
+  const body = $("prBody"); body.textContent = "";
+  if (p) {
+    p.rows.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      [String(i + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((t) => { const td = document.createElement("td"); td.textContent = t; tr.append(td); });
+      body.append(tr);
+    });
+  } else {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 7; td.className = "empty"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr);
+  }
+  $("prFoot").textContent = p ? "ตัวแทน: " + p.rep : "ใช้ ← → เพื่อเปลี่ยนแผนก";
+  $("prDel").hidden = !p;
+}
+$("prClose").onclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); hide("prOv"); };
+$("prFull").onclick = async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await $("prOv").requestFullscreen(); } catch {}
+};
+let pdArmed = false;
+$("prDel").onclick = async () => {
+  if (!pdArmed) { pdArmed = true; $("prDel").textContent = "กดอีกครั้งเพื่อยืนยันการลบ"; setTimeout(() => { pdArmed = false; $("prDel").textContent = "ลบของแผนกนี้"; }, 4000); return; }
+  pdArmed = false; $("prDel").textContent = "ลบของแผนกนี้";
+  try { await rpc("vb_team_admin_delete", { p_token: adminToken, p_dept: TEAM_DEPTS[S.prIdx] }); } catch (err) { return adminFail(err); }
+  await refresh(); refreshPlans();
+};
 
 /* ---------- start ---------- */
 buildChips();
@@ -308,7 +493,7 @@ if (window.supabase && CFG.supabaseUrl) {
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-  checkHash();
+  checkHash(); adminUI();
 } else {
   $("empty").textContent = "โหลดระบบไม่สำเร็จ ลองเปิดหน้าใหม่";
 }
