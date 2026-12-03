@@ -296,7 +296,10 @@ $("dtAdmin").onclick = async () => {
 $("adForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const j = await sb.rpc("mm_login", { p_id: $("adId").value, p_password: $("adPw").value });
+    const cred = { p_id: $("adId").value, p_password: $("adPw").value };
+    // Vision Board's own admins first (vb.admins), then the game's admin (elle)
+    let j = await sb.rpc("vb_login", cred);
+    if (j.error || !j.data?.admin) j = await sb.rpc("mm_login", cred);
     if (j.error || !j.data?.admin) return setMsg("adMsg", j.data?.error || "ต้องใช้บัญชีแอดมิน", true);
     adminToken = j.data.token; try { sessionStorage.setItem("vb_admin", adminToken); } catch {}
     $("adPw").value = ""; setMsg("adMsg", "เข้าโหมดแอดมินแล้ว");

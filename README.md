@@ -93,4 +93,6 @@ node test/dev-server.mjs
 
 แอดมินเปิด `/visionboard/#admin` แล้วล็อกอินด้วยบัญชีแอดมินของเกม จะเห็นแถบแอดมิน: สลับโหมด, ปุ่ม "ดูผลแต่ละแผนก (ฉายจอ)" แสดงตารางของแต่ละแผนกแบบเต็มจอ (ใช้ ← → เปลี่ยนแผนก), ลบของแผนกที่ต้องกรอกใหม่, และลบบอร์ดหรือคอมเมนต์ที่ไม่เหมาะสม กด `F` เพื่อเต็มจอตอนฉายกระดานส่วนตัว
 
-ข้อมูลแยกจากเกม: schema `vb`, bucket `visionboard` (JPEG ไม่เกิน 3 MB) และสัญญาณ `vb_tick` ติดตั้งใหม่ให้รัน `supabase/visionboard.sql` แล้วตามด้วย `supabase/visionboard_team.sql`
+ข้อมูลแยกจากเกม: schema `vb`, bucket `visionboard` (JPEG ไม่เกิน 3 MB) และสัญญาณ `vb_tick` ติดตั้งใหม่ให้รัน `supabase/visionboard.sql` ตามด้วย `supabase/visionboard_team.sql` และ `supabase/visionboard_admins.sql`
+
+เพิ่มแอดมินของ Vision Board (นอกจาก elle ของเกม) ได้ด้วยคำสั่งท้ายไฟล์ `supabase/visionboard_admins.sql` แอดมินเหล่านี้ใช้ได้เฉพาะหน้า Vision Board ไม่มีสิทธิ์ในเกม และต้องล็อกอินใหม่ทุก 2 วัน
