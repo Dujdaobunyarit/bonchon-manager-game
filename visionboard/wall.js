@@ -522,7 +522,7 @@ async function refreshPlans() {
   try { const r = await rpc("vb_team_admin_list", { p_token: adminToken }); plans = r.plans || []; }
   catch (err) { return adminFail(err); }
   if (!$("prOv").hidden) renderPresent();
-  if (S.deckOpen && deckSlides[S.di]?.t === "team") showSlide(S.di);
+  if (S.deckOpen) { const was = deckSlides.length; buildDeck(); if (deckSlides[S.di]?.t === "team" || was !== deckSlides.length) showSlide(S.di); else deckBar(); }
 }
 $("openPresent").onclick = async () => {
   await refreshPlans();
@@ -583,11 +583,23 @@ $("prDel").onclick = async () => {
 let deckSlides = [];
 const stageHome = document.createComment("stage home");
 $("stage").before(stageHome);
+// a department with many items gets continuation slides, so the table never runs off the slide
+const TEAM_PER_SLIDE = 5;
 function buildDeck() {
+  const cur = deckSlides[S.di];
   deckSlides = [];
   for (const e of S.deck || []) {
-    if (e.t === "team") TEAM_DEPTS.forEach((d) => deckSlides.push({ t: "team", dept: d, bg: e.bg }));
+    if (e.t === "team") TEAM_DEPTS.forEach((d) => {
+      const n = planOf(d)?.rows?.length || 0, pages = Math.max(1, Math.ceil(n / TEAM_PER_SLIDE));
+      for (let page = 0; page < pages; page++) deckSlides.push({ t: "team", dept: d, bg: e.bg, page, pages, want: e.want });
+    });
     else deckSlides.push(e);
+  }
+  // stay on the same slide when the number of team slides changes
+  if (cur) {
+    let j = cur.t === "team" ? deckSlides.findIndex((s) => s.t === "team" && s.dept === cur.dept && s.page === Math.min(cur.page, s.pages - 1))
+                             : deckSlides.indexOf(cur);
+    if (j >= 0) S.di = j; else S.di = Math.min(S.di, deckSlides.length - 1);
   }
 }
 function stageOut() {
@@ -613,7 +625,8 @@ function showSlide(i) {
   } else if (sl.t === "team") {
     const wrap = document.createElement("div"); wrap.className = "dTeam";
     if (sl.bg) wrap.style.backgroundImage = 'url("' + imgUrl(sl.bg) + '")';
-    const h = document.createElement("h2"); h.textContent = "แผนก " + sl.dept + " จะทำอะไรให้แผนกอื่น";
+    const h = document.createElement("h2"); h.textContent = "แผนก " + sl.dept + " จะทำอะไรให้แผนกอื่น" + (sl.pages > 1 ? " (" + (sl.page + 1) + "/" + sl.pages + ")" : "");
+    const from = (sl.page || 0) * TEAM_PER_SLIDE;
     const tw = document.createElement("div"); tw.className = "prWrap";
     const foot = document.createElement("p"); foot.className = "prFoot";
     const p = planOf(sl.dept);
@@ -622,9 +635,9 @@ function showSlide(i) {
       const t = document.createElement("table"); t.className = "prTable";
       t.innerHTML = '<thead><tr><th>#</th><th>ให้แผนก</th><th>Pain Point ที่เขาเจอ<br>(เรื่อง process)</th><th>Resolution<br>เราจะ...</th><th>Result ที่วัดได้</th><th>ภายใน</th><th>Owner</th></tr></thead>';
       const body = document.createElement("tbody");
-      if (p) p.rows.forEach((r, k) => {
+      if (p) p.rows.slice(from, from + TEAM_PER_SLIDE).forEach((r, k) => {
         const tr = document.createElement("tr");
-        [String(k + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((v) => { const td = document.createElement("td"); td.textContent = v || "–"; tr.append(td); });
+        [String(from + k + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((v) => { const td = document.createElement("td"); td.textContent = v || "–"; tr.append(td); });
         body.append(tr);
       });
       else { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 7; td.className = "empty"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr); }
