@@ -91,8 +91,19 @@ function layout() {
   empty.textContent = S.boards.size ? "แผนกนี้ยังไม่มีบอร์ด" : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
   if (S.ask) empty.hidden = true;
 }
+// spotlight: every few seconds one board glides to the middle at a size the whole room can read
+const SPOT_MS = 6500, SPOT_GROW = 700, spot = { i: -1, id: null, start: 0 };
+const ease = (v) => v * v * (3 - 2 * v);
 function tick(now) {
-  const t = reduce ? 0 : now / 1000, base = S.ask ? W * 0.085 : W * (W < 600 ? 0.2 : W < 900 ? 0.14 : 0.1);
+  const t = reduce ? 0 : now / 1000, base = S.ask ? W * 0.11 : W * (W < 600 ? 0.22 : W < 900 ? 0.17 : 0.13);
+  let k = 0;
+  if (S.spotOn && placed.length) {
+    if (!spot.id || now - spot.start > SPOT_MS || !placed.some((p) => p.id === spot.id)) {
+      spot.i = (spot.i + 1) % placed.length; spot.id = placed[spot.i].id; spot.start = now;
+    }
+    const e = now - spot.start;
+    k = reduce ? 1 : ease(Math.min(1, e / SPOT_GROW, (SPOT_MS - e) / SPOT_GROW));
+  }
   for (const p of placed) {
     const el = boatEls.get(p.id); if (!el) continue;
     let x, y, sc, rot, z;
@@ -117,9 +128,16 @@ function tick(now) {
       rot = Math.sin(t * 0.9 + p.ph) * 8 + Math.cos(a) * 6;
       z = 10 + Math.round(d * 100);
     }
-    const w = base * sc * Math.sqrt((AR.get(p.id) || 4 / 3) * 0.75);
+    let w = base * sc * Math.sqrt((AR.get(p.id) || 4 / 3) * 0.75);
     // with questions shown, fade boards out before they reach the QR in the bottom-right corner
-    el.style.opacity = S.ask ? Math.max(0, Math.min(1, (0.8 * W - (x + w / 2)) / (0.05 * W))) : 1;
+    let op = S.ask ? Math.max(0, Math.min(1, (0.8 * W - (x + w / 2)) / (0.05 * W))) : 1;
+    if (S.spotOn && p.id === spot.id && k > 0) {
+      const perH = 0.88 / (AR.get(p.id) || 4 / 3) + 0.28;
+      const A = S.ask ? { cx: 0.42 * W, cy: 0.655 * H, mw: 0.34 * W, mh: 0.58 * H } : { cx: 0.5 * W, cy: 0.54 * H, mw: 0.42 * W, mh: 0.8 * H };
+      const tw = Math.min(A.mw, A.mh / perH);
+      x += (A.cx - x) * k; y += (A.cy - y) * k; w += (tw - w) * k; rot *= 1 - k; op += (1 - op) * k; z = 200;
+    }
+    el.style.opacity = op;
     el.style.width = w + "px";
     el.style.fontSize = Math.max(7, w * 0.085) + "px";
     el.style.zIndex = z;
@@ -143,8 +161,17 @@ function setAsk(on) {
   $("askBtn").textContent = on ? "กลับไปกระดาน" : "คำถาม + QR";
 }
 $("askBtn").onclick = () => setAsk(!S.ask);
+function setSpot(on) {
+  S.spotOn = on; spot.id = null;
+  $("spotBtn").textContent = "ซูมทีละบอร์ด: " + (on ? "เปิด" : "ปิด");
+  $("spotBtn").setAttribute("aria-pressed", String(on));
+}
+$("spotBtn").onclick = () => setSpot(!S.spotOn);
+setSpot(innerWidth >= 900 || matchMedia("(pointer: fine)").matches); // on for computers driving a projector, off on phones
 addEventListener("keydown", (e) => {
-  if ((e.key === "q" || e.key === "Q") && S.siteMode !== "team" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) setAsk(!S.ask);
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+  if ((e.key === "q" || e.key === "Q") && S.siteMode !== "team" && !typing) setAsk(!S.ask);
+  if ((e.key === "z" || e.key === "Z") && S.siteMode !== "team" && !typing) setSpot(!S.spotOn);
 });
 
 /* ---------- mode, fullscreen, overlays ---------- */
