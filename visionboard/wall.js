@@ -77,6 +77,7 @@ function layout() {
   const ringCount = Array(rings).fill(0); placed.forEach((p) => ringCount[p.oRing]++);
   const seen = Array(rings).fill(0); placed.forEach((p) => { p.oA = seen[p.oRing]++ / ringCount[p.oRing]; });
   for (const b of list) fillBoat(boatEls.get(b.id) || makeBoat(b.id), b);
+  if (S.siteMode !== "team") $("openUpload").textContent = mine() ? "แก้บอร์ดของฉัน" : "ปักบอร์ดของฉัน";
   $("count").textContent = S.boards.size ? "ปักแล้ว " + S.boards.size + " บอร์ด" : "Vision Board 2027";
   const empty = $("empty");
   if (!S.loaded) return;
@@ -84,7 +85,7 @@ function layout() {
   empty.textContent = S.boards.size ? "แผนกนี้ยังไม่มีบอร์ด" : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
 }
 function tick(now) {
-  const t = reduce ? 0 : now / 1000, base = W * 0.1;
+  const t = reduce ? 0 : now / 1000, base = W * (W < 600 ? 0.2 : W < 900 ? 0.14 : 0.1);
   for (const p of placed) {
     const el = boatEls.get(p.id); if (!el) continue;
     let x, y, sc, rot, z;
@@ -355,7 +356,7 @@ function buildRows() {
       '<label class="wide">Pain Point ที่เขาเจอ (เรื่อง process)<textarea data-f="pain" maxlength="200" placeholder="เช่น คนขาด / Turnover สูง"></textarea></label>' +
       '<label class="wide">Resolution เราจะ...<textarea data-f="resolution" maxlength="240" placeholder="เช่น เปิดรับสมัครเชิงรุก + ตรวจสุขภาพเร็วขึ้น"></textarea></label>' +
       '<label class="wide">Result ที่วัดได้<input type="text" data-f="result" maxlength="200" placeholder="เช่น เติมคนได้ 95% ตลอดปี"></label>' +
-      '<label>Owner<input type="text" data-f="owner" maxlength="60" placeholder="เช่น HR Manager"></label></div>';
+      '<label>Owner<input type="text" data-f="owner" maxlength="60" placeholder="ชื่อหรือตำแหน่งคนรับผิดชอบ"></label></div>';
     box.append(d);
   }
 }
@@ -384,9 +385,10 @@ async function loadMyPlan() {
   if (S.myDept !== d) return;
   S.lockedNow = !!r.locked;
   const lock = $("tLock");
-  lock.classList.toggle("err", !!r.locked);
-  lock.textContent = r.locked ? "แผนก " + d + " ส่งแล้วโดย " + r.rep + " จากเครื่องอื่น ถ้าต้องแก้ไขให้แจ้งแอดมิน"
+  lock.classList.remove("err");
+  lock.textContent = r.locked ? "✓ " + d + " ส่งแล้วโดย " + r.rep + " ไม่ต้องกรอกซ้ำ รอดูบนจอตอนนำเสนอได้เลย ถ้าต้องแก้ ให้ " + r.rep + " แก้จากเครื่องเดิม หรือแจ้งแอดมิน"
     : r.mine ? "ส่งให้แอดมินแล้ว แก้ไขแล้วกดส่งใหม่ได้" : "";
+  $("tForm").hidden = !!r.locked;
   $("tForm").querySelectorAll("input,textarea,select,button[type=submit]").forEach((e) => { e.disabled = !!r.locked; });
   if (r.mine) {
     $("tRep").value = r.rep;
