@@ -584,7 +584,7 @@ let deckSlides = [];
 const stageHome = document.createComment("stage home");
 $("stage").before(stageHome);
 // a department with many items gets continuation slides, so the table never runs off the slide
-const TEAM_PER_SLIDE = 5;
+const TEAM_PER_SLIDE = 3;
 function buildDeck() {
   const cur = deckSlides[S.di];
   deckSlides = [];
