@@ -223,11 +223,19 @@ textarea { resize: vertical; min-height: 60px; }
 .dSpacer { flex: 1; }
 @media (max-width: 560px) { .deckBar { gap: 6px; padding-left: 8px; padding-right: 8px; flex-wrap: wrap; justify-content: center; }
   .dbtn { font-size: 13px; padding: 6px 9px; white-space: nowrap; } .dSpacer { display: none; } .dCount { min-width: 3.5em; } }
-.dTeam { position: absolute; inset: 0; background: #192139 center / cover no-repeat; display: grid; grid-template-rows: auto 1fr auto; gap: 2.2cqw;
+.dTeam { position: absolute; inset: 0; background: #192139 center / cover no-repeat; display: grid; grid-template-rows: auto auto 1fr auto; gap: 1.6cqw;
   padding: 6.4cqw 4.4cqw 7cqw; color: #fff; }
 .dTeam h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 3.6cqw; line-height: 1.15; }
 .dTeam .prWrap { overflow: hidden; min-height: 0; align-self: stretch; }
 .dTeam .prFoot { font-size: 1.3cqw; margin: 0; color: #b9c3df; }
+.dTeam .dPage { font-size: .5em; color: var(--yellow); font-weight: 600; margin-left: .4em; }
+.dTabs { display: flex; flex-wrap: wrap; gap: .7cqw; }
+.dTab { font-family: var(--display); font-size: 1.3cqw; padding: .45cqw 1.2cqw; border: 1px solid #34406b; background: #222c4d; color: #e6eaf6; border-radius: .4cqw; cursor: pointer; }
+.dTab:hover { border-color: var(--c); } .dTab.none { opacity: .5; }
+.dTab[aria-pressed="true"] { background: var(--c); color: var(--navy); border-color: var(--c); font-weight: 600; opacity: 1; }
+.dTab:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.stage.withAsk .empty { top: 66%; left: 45%; white-space: pre-line; }
+.stage.navy .empty { background: none; box-shadow: none; transform: translate(-50%, -50%); border: 2px dashed #34406b; color: #b9c3df; font-size: 1.7cqw; line-height: 1.5; padding: 2.4cqw 4cqw; border-radius: .6cqw; }
 .dNote { font-family: var(--display); font-size: 2cqw; color: #b9c3df; margin: 0; }
 /* the live board inside the navy deck */
 .stage.navy { border: 0; border-radius: 0; box-shadow: none; background: #192139 center / cover no-repeat; width: 100%; }
@@ -409,5 +417,5 @@ textarea { resize: vertical; min-height: 60px; }
   </div>
 </div>
 
-<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120309"></script>
+<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120310"></script>
 </body></html>

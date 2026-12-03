@@ -88,8 +88,9 @@ function layout() {
   const empty = $("empty");
   if (!S.loaded) return;
   empty.hidden = n > 0;
-  empty.textContent = S.boards.size ? "แผนกนี้ยังไม่มีบอร์ด" : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
-  if (S.ask) empty.hidden = true;
+  empty.textContent = S.boards.size ? "แผนกนี้ยังไม่มีบอร์ด"
+    : S.ask ? "บอร์ดที่ทุกคนอัปโหลดจะลอยขึ้นตรงนี้ทันที\nสแกน QR ด้านขวาเพื่อปักบอร์ดของคุณ"
+    : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
 }
 // spotlight: every few seconds one board glides to the middle at a size the whole room can read
 const SPOT_MS = 6500, SPOT_GROW = 700, spot = { i: -1, id: null, start: 0 };
@@ -522,7 +523,7 @@ async function refreshPlans() {
   try { const r = await rpc("vb_team_admin_list", { p_token: adminToken }); plans = r.plans || []; }
   catch (err) { return adminFail(err); }
   if (!$("prOv").hidden) renderPresent();
-  if (S.deckOpen) { const was = deckSlides.length; buildDeck(); if (deckSlides[S.di]?.t === "team" || was !== deckSlides.length) showSlide(S.di); else deckBar(); }
+  if (S.deckOpen && deckSlides[S.di]?.t === "team") showSlide(S.di);
 }
 $("openPresent").onclick = async () => {
   await refreshPlans();
@@ -583,24 +584,20 @@ $("prDel").onclick = async () => {
 let deckSlides = [];
 const stageHome = document.createComment("stage home");
 $("stage").before(stageHome);
-// a department with many items gets continuation slides, so the table never runs off the slide
+// one results slide: the organiser picks which department presents (tabs or keys 1-6);
+// a department with many items is shown 3 at a time, and Next turns its pages before leaving the slide
 const TEAM_PER_SLIDE = 3;
-function buildDeck() {
-  const cur = deckSlides[S.di];
-  deckSlides = [];
-  for (const e of S.deck || []) {
-    if (e.t === "team") TEAM_DEPTS.forEach((d) => {
-      const n = planOf(d)?.rows?.length || 0, pages = Math.max(1, Math.ceil(n / TEAM_PER_SLIDE));
-      for (let page = 0; page < pages; page++) deckSlides.push({ t: "team", dept: d, bg: e.bg, page, pages, want: e.want });
-    });
-    else deckSlides.push(e);
+S.teamDept = null; S.teamPage = 0;
+function buildDeck() { deckSlides = [...(S.deck || [])]; }
+const teamPages = () => Math.max(1, Math.ceil((planOf(S.teamDept)?.rows?.length || 0) / TEAM_PER_SLIDE));
+function pickTeam(d) { S.teamDept = d; S.teamPage = 0; showSlide(S.di); }
+function deckStep(d) {
+  if (deckSlides[S.di]?.t === "team") {
+    const np = S.teamPage + d;
+    if (np >= 0 && np < teamPages()) { S.teamPage = np; return showSlide(S.di); }
   }
-  // stay on the same slide when the number of team slides changes
-  if (cur) {
-    let j = cur.t === "team" ? deckSlides.findIndex((s) => s.t === "team" && s.dept === cur.dept && s.page === Math.min(cur.page, s.pages - 1))
-                             : deckSlides.indexOf(cur);
-    if (j >= 0) S.di = j; else S.di = Math.min(S.di, deckSlides.length - 1);
-  }
+  showSlide(S.di + d);
+  if (deckSlides[S.di]?.t === "team" && d < 0) { S.teamPage = teamPages() - 1; showSlide(S.di); } // coming back: land on the last page
 }
 function stageOut() {
   const st = $("stage");
@@ -625,11 +622,22 @@ function showSlide(i) {
   } else if (sl.t === "team") {
     const wrap = document.createElement("div"); wrap.className = "dTeam";
     if (sl.bg) wrap.style.backgroundImage = 'url("' + imgUrl(sl.bg) + '")';
-    const h = document.createElement("h2"); h.textContent = "แผนก " + sl.dept + " จะทำอะไรให้แผนกอื่น" + (sl.pages > 1 ? " (" + (sl.page + 1) + "/" + sl.pages + ")" : "");
-    const from = (sl.page || 0) * TEAM_PER_SLIDE;
+    if (!TEAM_DEPTS.includes(S.teamDept)) S.teamDept = TEAM_DEPTS.find((d) => planOf(d)) || TEAM_DEPTS[0];
+    const pages = teamPages(); S.teamPage = Math.max(0, Math.min(S.teamPage, pages - 1));
+    const h = document.createElement("h2"); h.textContent = "แผนก " + S.teamDept + " จะทำอะไรให้แผนกอื่น";
+    if (pages > 1) { const pg = document.createElement("span"); pg.className = "dPage"; pg.textContent = " หน้า " + (S.teamPage + 1) + "/" + pages; h.append(pg); }
+    const tabs = document.createElement("div"); tabs.className = "dTabs"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "เลือกแผนกที่จะนำเสนอ");
+    TEAM_DEPTS.forEach((d, k) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "dTab"; b.style.setProperty("--c", CHIPC[d]);
+      b.textContent = (k + 1) + " · " + d + (planOf(d) ? " ✓" : ""); b.classList.toggle("none", !planOf(d));
+      b.setAttribute("aria-pressed", String(d === S.teamDept));
+      b.onclick = (e) => { e.stopPropagation(); pickTeam(d); };
+      tabs.append(b);
+    });
+    const from = S.teamPage * TEAM_PER_SLIDE;
     const tw = document.createElement("div"); tw.className = "prWrap";
     const foot = document.createElement("p"); foot.className = "prFoot";
-    const p = planOf(sl.dept);
+    const p = planOf(S.teamDept);
     if (!adminToken) { const m = document.createElement("p"); m.className = "dNote"; m.textContent = "ล็อกอินแอดมินเพื่อแสดงผลของแต่ละแผนก"; tw.append(m); }
     else {
       const t = document.createElement("table"); t.className = "prTable";
@@ -642,9 +650,9 @@ function showSlide(i) {
       });
       else { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 7; td.className = "empty"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr); }
       t.append(body); tw.append(t);
-      foot.textContent = p ? "ตัวแทน: " + p.rep : "";
+      foot.textContent = (p ? "ตัวแทน: " + p.rep + " · " : "") + (S.teamPage < pages - 1 ? "กด ถัดไป เพื่อดูข้อต่อไปของแผนกนี้" : "คลิกแผนกด้านบน หรือกดเลข 1–6 เพื่อเลือกแผนกถัดไป");
     }
-    wrap.append(h, tw, foot); box.append(wrap);
+    wrap.append(h, tabs, tw, foot); box.append(wrap);
     if (adminToken && p) { // long answers shrink to fit the slide
       const t = wrap.querySelector(".prTable"); let size = 1.9; t.style.fontSize = size + "cqw";
       while (size > 1.05 && t.offsetHeight > tw.clientHeight + 1) { size -= 0.1; t.style.fontSize = size.toFixed(2) + "cqw"; }
@@ -677,12 +685,12 @@ function closeDeck() {
   [...$("deckSlide").children].forEach((c) => c.remove());
   if (location.hash === "#present") history.replaceState(null, "", location.pathname);
 }
-$("dPrev").onclick = () => showSlide(S.di - 1);
-$("dNext").onclick = () => showSlide(S.di + 1);
+$("dPrev").onclick = () => deckStep(-1);
+$("dNext").onclick = () => deckStep(1);
 $("dExit").onclick = closeDeck;
 $("dFull").onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await $("deck").requestFullscreen(); } catch {} };
 $("openDeck").onclick = () => openDeck();
-$("deckSlide").addEventListener("click", (e) => { if (e.target.classList.contains("dImg")) showSlide(S.di + 1); });
+$("deckSlide").addEventListener("click", (e) => { if (e.target.classList.contains("dImg")) deckStep(1); });
 let idleT = null;
 function deckIdle() { $("deck").classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (document.fullscreenElement) $("deck").classList.add("idle"); }, 2500); }
 $("deck").addEventListener("mousemove", deckIdle);
@@ -690,8 +698,9 @@ document.addEventListener("fullscreenchange", () => { if (S.deckOpen) { setTimeo
 addEventListener("keydown", (e) => {
   if (!S.deckOpen || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || !$("dtOv").hidden || !$("adOv").hidden) return;
   const k = e.key;
-  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) showSlide(S.di + 1);
-  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) showSlide(S.di - 1);
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) deckStep(1);
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) deckStep(-1);
+  else if (/^[1-6]$/.test(k) && deckSlides[S.di]?.t === "team") pickTeam(TEAM_DEPTS[+k - 1]);
   else if (k === "Home") showSlide(0);
   else if (k === "End") showSlide(deckSlides.length - 1);
   else if (k === "f" || k === "F") $("dFull").click();
