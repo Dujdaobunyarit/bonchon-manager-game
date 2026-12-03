@@ -302,9 +302,9 @@ $("adForm").onsubmit = async (e) => {
     if (j.error || !j.data?.admin) j = await sb.rpc("mm_login", cred);
     if (j.error || !j.data?.admin) return setMsg("adMsg", j.data?.error || "ต้องใช้บัญชีแอดมิน", true);
     adminToken = j.data.token; try { sessionStorage.setItem("vb_admin", adminToken); } catch {}
-    $("adPw").value = ""; setMsg("adMsg", "เข้าโหมดแอดมินแล้ว");
+    $("adPw").value = ""; setMsg("adMsg", j.data.claimed ? "ตั้งรหัสผ่านแล้ว ครั้งหน้าใช้รหัสนี้ล็อกอิน" : "เข้าโหมดแอดมินแล้ว");
     adminUI(); if (S.siteMode === "team") refreshPlans();
-    setTimeout(() => hide("adOv"), 900);
+    setTimeout(() => hide("adOv"), j.data.claimed ? 2500 : 900);
   } catch { setMsg("adMsg", "ล็อกอินไม่สำเร็จ", true); }
 };
 $("adOpen").onclick = () => { setMsg("adMsg", ""); show("adOv"); setTimeout(() => $("adId").focus(), 50); };

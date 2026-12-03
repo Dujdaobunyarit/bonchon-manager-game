@@ -22,7 +22,15 @@ end $$;
 revoke all on function public.vb_login(text, text) from public;
 grant execute on function public.vb_login(text, text) to anon, authenticated;
 
--- Add an admin (run in the SQL editor; type the password yourself, use a lower-case name):
+-- First-login setup (added later, migration visionboard_admin_first_login): a row with pw_hash null can be
+-- claimed once before claim_until; that first login's password becomes the admin's password.
+alter table vb.admins alter column pw_hash drop not null;
+alter table vb.admins add column if not exists claim_until timestamptz;
+-- (vb_login with the claim branch is in the live database; see the migration of the same name.)
+-- Open a new admin for 30 minutes, then they log in once on the page to set their own password:
+--   insert into vb.admins(username, claim_until) values ('kes', now() + interval '30 minutes')
+--   on conflict (username) do update set pw_hash = null, claim_until = excluded.claim_until;
+-- Or set a password directly (type the password yourself, use a lower-case name):
 --   insert into vb.admins(username, pw_hash)
 --   values ('kes', encode(sha256(convert_to('THE_PASSWORD', 'UTF8')), 'hex'))
 --   on conflict (username) do update set pw_hash = excluded.pw_hash;
