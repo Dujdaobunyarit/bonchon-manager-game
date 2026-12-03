@@ -187,22 +187,24 @@ textarea { resize: vertical; min-height: 60px; }
 
 /* ---- questions + QR layer on the 16:9 board (for projecting) ---- */
 .stage { container-type: inline-size; }
-.ask { position: absolute; inset: 0; z-index: 250; display: grid; grid-template-columns: 1fr 29cqw; grid-template-rows: auto 1fr;
-  gap: 1.8cqw 3cqw; padding: 2.6cqw 3.4cqw 3cqw; }
-.askHead { grid-column: 1 / -1; justify-self: start; background: var(--paper); color: var(--navy); font-family: var(--display); font-weight: 600;
-  font-size: 3.3cqw; line-height: 1.15; padding: 1.1cqw 2cqw 1.2cqw; box-shadow: 0 .6cqw 1.2cqw rgba(0,0,0,.3); transform: rotate(-.6deg); }
-.askHead small { display: block; font-weight: 400; font-size: 1.45cqw; color: var(--muted); margin-top: .3cqw; }
-.askGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqw 1.8cqw; align-content: center; }
-.q { background: var(--c); color: var(--navy); padding: 1.3cqw 1.6cqw 1.4cqw; display: grid; gap: .35cqw; font-size: 1.55cqw; line-height: 1.3;
+/* combined view: questions on the left, boards keep floating on the right, QR pinned bottom-right */
+.ask { position: absolute; inset: 0; z-index: 250; pointer-events: none; }
+.askSide { position: absolute; left: 2.2cqw; top: 2.2cqw; bottom: 2.4cqw; width: 36cqw; display: grid; grid-template-rows: auto 1fr; gap: 1.5cqw; }
+.askHead { justify-self: start; background: var(--paper); color: var(--navy); font-family: var(--display); font-weight: 600;
+  font-size: 2.35cqw; line-height: 1.15; padding: .9cqw 1.5cqw 1cqw; box-shadow: 0 .6cqw 1.2cqw rgba(0,0,0,.3); transform: rotate(-.6deg); }
+.askHead small { display: block; font-weight: 400; font-size: 1.05cqw; color: var(--muted); margin-top: .25cqw; }
+.askGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2cqw; align-content: center; }
+.q { background: var(--c); color: var(--navy); padding: 1cqw 1.1cqw 1.1cqw; display: grid; gap: .25cqw; font-size: 1.2cqw; line-height: 1.3;
   box-shadow: 0 .5cqw 1cqw rgba(0,0,0,.28); }
 .q:nth-child(odd) { transform: rotate(-.8deg); } .q:nth-child(even) { transform: rotate(.8deg); }
-.q b { font-family: var(--display); font-weight: 600; font-size: 2.15cqw; margin-bottom: .2cqw; }
-.askQr { position: relative; align-self: center; background: #fff; padding: 2cqw 1.6cqw 1.4cqw; display: grid; gap: .7cqw; justify-items: center;
-  text-align: center; box-shadow: 0 .8cqw 1.6cqw rgba(0,0,0,.35); transform: rotate(1.4deg); }
-.askPin { position: absolute; top: -1.6cqw; left: 50%; width: 3.4cqw; transform: translateX(-50%); filter: drop-shadow(.2cqw .3cqw .2cqw rgba(0,0,0,.35)); }
+.q b { font-family: var(--display); font-weight: 600; font-size: 1.6cqw; margin-bottom: .15cqw; }
+.askQr { position: absolute; right: 2.6cqw; bottom: 2.6cqw; width: 15.5cqw; background: #fff; padding: 1.6cqw 1.2cqw 1cqw; display: grid; gap: .5cqw;
+  justify-items: center; text-align: center; box-shadow: 0 .8cqw 1.6cqw rgba(0,0,0,.35); transform: rotate(1.6deg); }
+.askPin { position: absolute; top: -1.3cqw; left: 50%; width: 2.6cqw; transform: translateX(-50%); filter: drop-shadow(.2cqw .3cqw .2cqw rgba(0,0,0,.35)); }
 .qrBox { width: 100%; } .qrBox svg { width: 100%; height: auto; display: block; }
-.askQr b { font-family: var(--display); font-weight: 600; font-size: 2.2cqw; color: var(--navy); }
-.askQr span { font-size: 1cqw; color: var(--muted); overflow-wrap: anywhere; }
+.askQr b { font-family: var(--display); font-weight: 600; font-size: 1.55cqw; color: var(--navy); }
+.askQr span { font-size: .72cqw; color: var(--muted); overflow-wrap: anywhere; }
+.stage.withAsk .hud { left: 41%; }
 </style>
 </head><body>
 <div class="wrap">
@@ -230,6 +232,7 @@ textarea { resize: vertical; min-height: 60px; }
     <div class="hud"><div class="big" id="count">Vision Board 2027</div><div class="small">Vision Board · Townhall</div></div>
     <div class="empty" id="empty">กำลังโหลดบอร์ด…</div>
     <div class="ask" id="ask" hidden>
+      <div class="askSide">
       <div class="askHead">ปี 2027 ฉันอยากเห็นอะไรเปลี่ยนไป<small>เลือก 3 ด้านที่สำคัญกับตัวเอง แล้วหาภาพที่แทนชีวิตเมื่อทำสำเร็จ</small></div>
       <div class="askGrid">
         <div class="q" style="--c: var(--yellow)"><b>งาน & ทีม</b><span>• อยากสร้างผลงานอะไรที่ภูมิใจ</span><span>• อยากเป็นคนแบบไหนในทีม</span></div>
@@ -238,6 +241,7 @@ textarea { resize: vertical; min-height: 60px; }
         <div class="q" style="--c: var(--mint)"><b>สุขภาพกาย-ใจ</b><span>• นิสัยสุขภาพใหม่ 1 อย่างคืออะไร</span><span>• เวลาเหนื่อย ฉันจะพักใจด้วยวิธีไหน</span></div>
         <div class="q" style="--c: var(--pink)"><b>พัฒนาตัวเอง</b><span>• อยากเรียนทักษะ ภาษา หรือคอร์สอะไร</span><span>• หนังสือ 1 เล่มที่จะอ่านให้จบ</span></div>
         <div class="q" style="--c: var(--lilac)"><b>ความสุข & ประสบการณ์</b><span>• ที่ไหนที่อยากไปสักครั้ง</span><span>• สิ่งใหม่ที่อยากลองเป็นครั้งแรก</span></div>
+      </div>
       </div>
       <div class="askQr"><img class="askPin" src="web-assets/pin.png" alt=""><div class="qrBox" id="qrBox" role="img" aria-label="QR สำหรับเปิดหน้าอัปโหลดรูป"></div><b>สแกนเพื่ออัปโหลดรูป</b><span id="qrUrl"></span></div>
     </div>
