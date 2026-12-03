@@ -96,3 +96,5 @@ node test/dev-server.mjs
 ข้อมูลแยกจากเกม: schema `vb`, bucket `visionboard` (JPEG ไม่เกิน 3 MB) และสัญญาณ `vb_tick` ติดตั้งใหม่ให้รัน `supabase/visionboard.sql` ตามด้วย `supabase/visionboard_team.sql` และ `supabase/visionboard_admins.sql`
 
 เพิ่มแอดมินของ Vision Board (นอกจาก elle ของเกม) ได้ด้วยคำสั่งท้ายไฟล์ `supabase/visionboard_admins.sql` แอดมินเหล่านี้ใช้ได้เฉพาะหน้า Vision Board ไม่มีสิทธิ์ในเกม และต้องล็อกอินใหม่ทุก 2 วัน
+
+ทุกครั้งที่แก้ `visionboard/wall.js` ให้เปลี่ยนเลขใน `wall.js?v=...` ท้าย `visionboard/index.html` ด้วย ไม่อย่างนั้นเบราว์เซอร์ที่จำไฟล์เก่าไว้ (GitHub Pages ให้จำได้ 10 นาที) จะได้หน้าใหม่กับโค้ดเก่า
