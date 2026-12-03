@@ -313,14 +313,12 @@ addEventListener("hashchange", checkHash);
 
 /* ---------- site mode: personal wall or team worksheet ---------- */
 const TEAM_DEPTS = DEPTS.slice(0, 6);
-const ROWC = ["var(--yellow)", "var(--pink)", "var(--mint)"];
-const FIELDS = [["to", "ให้แผนก"], ["pain", "Pain Point"], ["resolution", "Resolution"], ["result", "Result ที่วัดได้"], ["by", "ภายใน"], ["owner", "Owner"]];
 S.myDept = store("vb_dept");
 function applyMode() {
   const team = S.siteMode === "team";
   $("stage").hidden = team; $("bar").hidden = team; $("team").hidden = !team; $("openUpload").hidden = team;
   $("hMain").textContent = team ? "Team Vision Board" : "Vision Board";
-  $("subT").textContent = team ? "ตัวแทนแต่ละแผนกกรอก 3 ข้อที่จะทำให้แผนกอื่น พร้อม Result และกำหนดเวลา"
+  $("subT").textContent = team ? "ตัวแทนแต่ละแผนกเขียนสิ่งที่จะทำให้แผนกอื่น แผนกละ 1–3 ข้อ ไม่บังคับ"
     : "อัปโหลด Vision Board ของคุณ แล้วปักหมุดลอยไปกับเพื่อน ๆ ทุกแผนก";
   if (team) { hide("upOv"); hide("dtOv"); buildTeamUI(); } else { hide("prOv"); setTimeout(resize, 60); }
   adminUI();
@@ -333,11 +331,14 @@ function adminUI() {
   $("openPresent").hidden = !team || !adminToken;
   if (S.openId) renderDetail();
 }
-let rowsBuilt = false;
-function buildTeamUI() {
-  if (!rowsBuilt) { buildRows(); rowsBuilt = true; }
-  selectDept(S.myDept, false);
-}
+// Team worksheet: for each other department, 0-3 items (all optional, at least 1 item in total).
+const ITEM_F = [
+  ["resolution", "Resolution เราจะ...", "textarea", "เช่น ส่งสื่อรับสมัครงานให้ทุกเดือน", 240, true],
+  ["result", "Result ที่วัดได้", "input", "เช่น ผู้สมัครเพิ่ม 30%", 200, true],
+  ["pain", "Pain Point ที่เขาเจอ (เรื่อง process)", "textarea", "ไม่บังคับ เช่น ไม่มีสื่อดึงดูดผู้สมัคร", 200, false],
+  ["by", "ภายใน (เดือน/ปี)", "input", "ไม่บังคับ เช่น มี.ค. 70", 40, false],
+  ["owner", "Owner", "input", "ไม่บังคับ ชื่อหรือตำแหน่ง", 60, false]];
+function buildTeamUI() { selectDept(S.myDept, false); }
 function renderTeamChips() {
   const c = $("tDepts"); c.textContent = "";
   TEAM_DEPTS.forEach((d) => {
@@ -349,29 +350,42 @@ function renderTeamChips() {
     c.append(b);
   });
 }
-function buildRows() {
-  const box = $("tRows");
-  for (let i = 0; i < 3; i++) {
-    const d = document.createElement("div"); d.className = "trow"; d.style.setProperty("--c", ROWC[i]);
-    d.innerHTML = '<div class="th">ข้อ ' + (i + 1) + '</div><div class="tg">' +
-      '<label>ให้แผนก<select data-f="to"></select></label>' +
-      '<label>ภายใน (เดือน/ปี)<input type="text" data-f="by" maxlength="40" placeholder="เช่น มี.ค. 70"></label>' +
-      '<label class="wide">Pain Point ที่เขาเจอ (เรื่อง process)<textarea data-f="pain" maxlength="200" placeholder="เช่น คนขาด / Turnover สูง"></textarea></label>' +
-      '<label class="wide">Resolution เราจะ...<textarea data-f="resolution" maxlength="240" placeholder="เช่น เปิดรับสมัครเชิงรุก + ตรวจสุขภาพเร็วขึ้น"></textarea></label>' +
-      '<label class="wide">Result ที่วัดได้<input type="text" data-f="result" maxlength="200" placeholder="เช่น เติมคนได้ 95% ตลอดปี"></label>' +
-      '<label>Owner<input type="text" data-f="owner" maxlength="60" placeholder="ชื่อหรือตำแหน่งคนรับผิดชอบ"></label></div>';
-    box.append(d);
-  }
+function itemFilled(it) { return [...it.querySelectorAll("[data-f]")].some((e) => e.value.trim()); }
+function updateSection(sec) {
+  const items = [...sec.querySelectorAll(".titem")];
+  items.forEach((it, i) => { it.querySelector(".tin").textContent = "ข้อ " + (i + 1); });
+  const n = items.filter(itemFilled).length;
+  sec.querySelector(".tcount").textContent = n ? n + " ข้อ" : "ยังไม่มี";
+  sec.querySelector(".tadd").hidden = items.length >= 3;
 }
-const fieldEl = (i, f) => $("tRows").children[i].querySelector('[data-f="' + f + '"]');
-function fillToOptions() {
-  for (let i = 0; i < 3; i++) {
-    const sel = fieldEl(i, "to"), cur = sel.value;
-    sel.textContent = "";
-    const o0 = new Option("เลือกแผนก", ""); o0.disabled = true; sel.add(o0);
-    TEAM_DEPTS.filter((d) => d !== S.myDept).forEach((d) => sel.add(new Option(d, d)));
-    sel.value = cur && cur !== S.myDept ? cur : ""; if (!sel.value) sel.selectedIndex = 0;
-  }
+function addItem(sec, values) {
+  const box = sec.querySelector(".titems");
+  if (box.children.length >= 3) return null;
+  const it = document.createElement("div"); it.className = "titem";
+  it.innerHTML = '<div class="tih"><span class="tin"></span><button type="button" class="tdel">ลบข้อนี้</button></div><div class="tg">' +
+    ITEM_F.map(([f, label, kind, ph, max, req]) =>
+      '<label class="' + (kind === "textarea" || f === "result" ? "wide" : "") + '"><span>' + label + (req ? ' <em>*</em>' : '') + '</span>' +
+      (kind === "textarea" ? '<textarea data-f="' + f + '" maxlength="' + max + '" placeholder="' + ph + '"></textarea>'
+                           : '<input type="text" data-f="' + f + '" maxlength="' + max + '" placeholder="' + ph + '">') + '</label>').join("") + '</div>';
+  if (values) ITEM_F.forEach(([f]) => { it.querySelector('[data-f="' + f + '"]').value = values[f] || ""; });
+  it.querySelector(".tdel").onclick = () => { it.remove(); updateSection(sec); };
+  it.addEventListener("input", () => updateSection(sec));
+  box.append(it); updateSection(sec);
+  return it;
+}
+function buildSections(rows) {
+  const box = $("tRows"); box.textContent = "";
+  TEAM_DEPTS.filter((d) => d !== S.myDept).forEach((d) => {
+    const sec = document.createElement("details"); sec.className = "tsec"; sec.dataset.to = d; sec.style.setProperty("--c", CHIPC[d]);
+    sec.innerHTML = '<summary><span class="tsn"></span><span class="tcount"></span></summary><div class="titems"></div>' +
+      '<button type="button" class="btn tadd">+ เพิ่มข้อให้แผนกนี้</button>';
+    sec.querySelector(".tsn").textContent = "ให้ " + d;
+    sec.querySelector(".tadd").onclick = () => { const it = addItem(sec); if (it) it.querySelector("textarea").focus(); };
+    sec.addEventListener("toggle", () => { if (sec.open && !sec.querySelector(".titem")) addItem(sec); });
+    (rows || []).filter((r) => r.to === d).slice(0, 3).forEach((r) => addItem(sec, r));
+    if (sec.querySelector(".titem")) sec.open = true;
+    updateSection(sec); box.append(sec);
+  });
 }
 function selectDept(d, click) {
   S.myDept = TEAM_DEPTS.includes(d) ? d : null;
@@ -379,7 +393,7 @@ function selectDept(d, click) {
   renderTeamChips();
   $("tForm").hidden = !S.myDept; $("tLock").textContent = ""; S.lockedNow = false;
   if (!S.myDept) return;
-  $("tMine").textContent = S.myDept; fillToOptions(); setMsg("tMsg", "");
+  $("tMine").textContent = S.myDept; buildSections(); setMsg("tMsg", "");
   loadMyPlan();
 }
 async function loadMyPlan() {
@@ -392,11 +406,8 @@ async function loadMyPlan() {
   lock.textContent = r.locked ? "✓ " + d + " ส่งแล้วโดย " + r.rep + " ไม่ต้องกรอกซ้ำ รอดูบนจอตอนนำเสนอได้เลย ถ้าต้องแก้ ให้ " + r.rep + " แก้จากเครื่องเดิม หรือแจ้งแอดมิน"
     : r.mine ? "ส่งให้แอดมินแล้ว แก้ไขแล้วกดส่งใหม่ได้" : "";
   $("tForm").hidden = !!r.locked;
-  $("tForm").querySelectorAll("input,textarea,select,button[type=submit]").forEach((e) => { e.disabled = !!r.locked; });
-  if (r.mine) {
-    $("tRep").value = r.rep;
-    r.rows.forEach((row, i) => FIELDS.forEach(([f]) => { fieldEl(i, f).value = row[f] || ""; }));
-  } else if (!r.locked && !$("tRep").value) $("tRep").value = store("vb_name") || "";
+  if (r.mine) { $("tRep").value = r.rep; buildSections(r.rows); }
+  else if (!r.locked && !$("tRep").value) $("tRep").value = store("vb_name") || "";
 }
 $("tForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -404,19 +415,24 @@ $("tForm").onsubmit = async (e) => {
   const rep = $("tRep").value.trim();
   if (!rep) { $("tRep").focus(); return setMsg("tMsg", "ใส่ชื่อเล่นผู้กรอกก่อน", true); }
   const rows = [];
-  for (let i = 0; i < 3; i++) {
-    const o = {};
-    for (const [f, label] of FIELDS) {
-      o[f] = fieldEl(i, f).value.trim();
-      if (!o[f]) { fieldEl(i, f).focus(); return setMsg("tMsg", "ข้อ " + (i + 1) + " ยังไม่ได้กรอก: " + label, true); }
+  for (const sec of $("tRows").querySelectorAll(".tsec")) {
+    const items = [...sec.querySelectorAll(".titem")];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i]; if (!itemFilled(it)) continue;
+      const o = { to: sec.dataset.to };
+      for (const [f, label, , , , req] of ITEM_F) {
+        o[f] = it.querySelector('[data-f="' + f + '"]').value.trim();
+        if (req && !o[f]) { sec.open = true; it.querySelector('[data-f="' + f + '"]').focus(); return setMsg("tMsg", "ให้ " + sec.dataset.to + " ข้อ " + (i + 1) + ": ยังไม่ได้กรอก " + label, true); }
+      }
+      rows.push(o);
     }
-    rows.push(o);
   }
+  if (!rows.length) return setMsg("tMsg", "ใส่อย่างน้อย 1 ข้อ ให้แผนกใดก็ได้ (แตะชื่อแผนกด้านบนเพื่อเปิด)", true);
   $("tBtn").disabled = true; setMsg("tMsg", "กำลังส่ง…");
   try {
     await rpc("vb_team_save", { p_key: KEY, p_body: { dept: S.myDept, rep, rows } });
     store("vb_name", rep);
-    setMsg("tMsg", "ส่งให้แอดมินแล้ว ขอบคุณค่ะ");
+    setMsg("tMsg", "ส่งให้แอดมินแล้ว " + rows.length + " ข้อ ขอบคุณค่ะ");
     await refresh(); loadMyPlan();
   } catch (err) { setMsg("tMsg", err.user ? err.message : "ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่", true); }
   finally { $("tBtn").disabled = false; }
@@ -466,7 +482,7 @@ function renderPresent() {
   if (p) {
     p.rows.forEach((r, i) => {
       const tr = document.createElement("tr");
-      [String(i + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((t) => { const td = document.createElement("td"); td.textContent = t; tr.append(td); });
+      [String(i + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((t) => { const td = document.createElement("td"); td.textContent = t || "–"; tr.append(td); });
       body.append(tr);
     });
   } else {

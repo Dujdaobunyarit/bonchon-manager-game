@@ -163,6 +163,27 @@ textarea { resize: vertical; min-height: 60px; }
 .prTable td.empty { text-align: center; color: #5a5a6e; padding: 2em 1em; font-family: var(--display); }
 .prFoot { margin: 0; color: #b9c3df; font-size: 1.4cqw; }
 @media (max-width: 720px) { .trow .tg { grid-template-columns: 1fr; } }
+
+.tsec { border: 1.5px solid #d6d9ea; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.12); }
+.tsec > summary { list-style: none; cursor: pointer; background: var(--c); color: var(--navy); font-family: var(--display); font-weight: 600;
+  padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tsec > summary::-webkit-details-marker { display: none; }
+.tsec > summary::after { content: "＋"; font-weight: 600; }
+.tsec[open] > summary::after { content: "－"; }
+.tsec .tcount { font-weight: 400; font-size: 14px; margin-left: auto; white-space: nowrap; }
+.tsec .tsn { white-space: nowrap; }
+.titems { display: grid; gap: 12px; padding: 12px 12px 0; }
+.titem { border: 1px dashed #c9cce0; border-radius: 6px; }
+.tih { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 0; font-family: var(--display); font-weight: 600; color: var(--navy); }
+.tdel { background: none; border: 0; color: var(--red); cursor: pointer; font-family: var(--body); font-size: 14px; text-decoration: underline; }
+.titem .tg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 10px 12px 12px; }
+.titem .wide { grid-column: 1 / -1; }
+.titem label { min-width: 0; }
+.titem label em { color: var(--red); font-style: normal; }
+.titem input[type=text], .titem textarea { width: 100%; box-sizing: border-box; }
+.titem textarea { min-height: 54px; }
+.tsec .tadd { margin: 12px; font-size: 14px; }
+@media (max-width: 720px) { .titem .tg { grid-template-columns: 1fr; } }
 </style>
 </head><body>
 <div class="wrap">
@@ -207,8 +228,8 @@ textarea { resize: vertical; min-height: 60px; }
     <form id="tForm" hidden>
       <div class="tstep"><span class="n">2</span><h2>ชื่อตัวแทนกลุ่ม</h2></div>
       <label>ชื่อเล่นผู้กรอก<input type="text" id="tRep" maxlength="40" autocomplete="nickname"></label>
-      <div class="tstep"><span class="n">3</span><h2>3 ข้อที่ <b id="tMine"></b> จะทำให้แผนกอื่น</h2></div>
-      <p class="hint">เขียนเป็น Result ที่วัดได้ ไม่ใช่แค่กิจกรรม เรื่อง process ไม่ใช่ตัวบุคคล</p>
+      <div class="tstep"><span class="n">3</span><h2>สิ่งที่ <b id="tMine"></b> จะทำให้แต่ละแผนก</h2></div>
+      <p class="hint">แตะชื่อแผนกเพื่อเขียน แผนกละ 1–3 ข้อ ไม่บังคับ แผนกไหนไม่มีก็ข้ามได้ เขียน Result ที่วัดได้ ไม่ใช่แค่กิจกรรม ช่องที่มี * ต้องกรอก</p>
       <div id="tRows"></div>
       <p class="msg" id="tMsg" role="status"></p>
       <div class="actions"><button class="btn primary" type="submit" id="tBtn">ส่งให้แอดมิน</button></div>

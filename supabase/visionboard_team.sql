@@ -88,3 +88,6 @@ revoke all on function public.vb_mode(), public.vb_set_mode(uuid, text), public.
   public.vb_team_admin_list(uuid), public.vb_team_admin_delete(uuid, text) from public;
 grant execute on function public.vb_mode(), public.vb_set_mode(uuid, text), public.vb_team_save(uuid, jsonb), public.vb_team_mine(uuid, text),
   public.vb_team_admin_list(uuid), public.vb_team_admin_delete(uuid, text) to anon, authenticated;
+
+-- Update (migration visionboard_team_per_dept_items): rows are now 1-15 items, at most 3 per target department,
+-- each needing resolution and result; pain, by and owner are optional. The live vb_team_save holds this rule.
