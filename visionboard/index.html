@@ -187,24 +187,24 @@ textarea { resize: vertical; min-height: 60px; }
 
 /* ---- questions + QR layer on the 16:9 board (for projecting) ---- */
 .stage { container-type: inline-size; }
-/* combined view: questions on the left, boards keep floating on the right, QR pinned bottom-right */
+/* combined view: the 6 questions in one row across the top, boards float below, QR pinned bottom-right */
 .ask { position: absolute; inset: 0; z-index: 250; pointer-events: none; }
-.askSide { position: absolute; left: 2.2cqw; top: 2.2cqw; bottom: 2.4cqw; width: 36cqw; display: grid; grid-template-rows: auto 1fr; gap: 1.5cqw; }
+.askSide { position: absolute; left: 2.2cqw; right: 2.2cqw; top: 1.8cqw; display: grid; gap: 1cqw; }
 .askHead { justify-self: start; background: var(--paper); color: var(--navy); font-family: var(--display); font-weight: 600;
-  font-size: 2.35cqw; line-height: 1.15; padding: .9cqw 1.5cqw 1cqw; box-shadow: 0 .6cqw 1.2cqw rgba(0,0,0,.3); transform: rotate(-.6deg); }
-.askHead small { display: block; font-weight: 400; font-size: 1.05cqw; color: var(--muted); margin-top: .25cqw; }
-.askGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2cqw; align-content: center; }
-.q { background: var(--c); color: var(--navy); padding: 1cqw 1.1cqw 1.1cqw; display: grid; gap: .25cqw; font-size: 1.2cqw; line-height: 1.3;
-  box-shadow: 0 .5cqw 1cqw rgba(0,0,0,.28); }
+  font-size: 2.1cqw; line-height: 1.15; padding: .7cqw 1.4cqw .8cqw; box-shadow: 0 .5cqw 1cqw rgba(0,0,0,.3); transform: rotate(-.5deg); }
+.askHead small { display: inline; font-weight: 400; font-size: 1cqw; color: var(--muted); margin-left: 1cqw; }
+.askGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .9cqw; align-items: start; }
+.q { background: var(--c); color: var(--navy); padding: .8cqw .9cqw .9cqw; display: grid; gap: .2cqw; font-size: 1cqw; line-height: 1.25;
+  box-shadow: 0 .4cqw .9cqw rgba(0,0,0,.28); }
 .q:nth-child(odd) { transform: rotate(-.8deg); } .q:nth-child(even) { transform: rotate(.8deg); }
-.q b { font-family: var(--display); font-weight: 600; font-size: 1.6cqw; margin-bottom: .15cqw; }
-.askQr { position: absolute; right: 2.6cqw; bottom: 2.6cqw; width: 15.5cqw; background: #fff; padding: 1.6cqw 1.2cqw 1cqw; display: grid; gap: .5cqw;
+.q b { font-family: var(--display); font-weight: 600; font-size: 1.25cqw; line-height: 1.15; margin-bottom: .15cqw; }
+.askQr { position: absolute; right: 2.4cqw; bottom: 2.4cqw; width: 13.5cqw; background: #fff; padding: 1.4cqw 1cqw .9cqw; display: grid; gap: .45cqw;
   justify-items: center; text-align: center; box-shadow: 0 .8cqw 1.6cqw rgba(0,0,0,.35); transform: rotate(1.6deg); }
-.askPin { position: absolute; top: -1.3cqw; left: 50%; width: 2.6cqw; transform: translateX(-50%); filter: drop-shadow(.2cqw .3cqw .2cqw rgba(0,0,0,.35)); }
+.askPin { position: absolute; top: -1.2cqw; left: 50%; width: 2.4cqw; transform: translateX(-50%); filter: drop-shadow(.2cqw .3cqw .2cqw rgba(0,0,0,.35)); }
 .qrBox { width: 100%; } .qrBox svg { width: 100%; height: auto; display: block; }
-.askQr b { font-family: var(--display); font-weight: 600; font-size: 1.55cqw; color: var(--navy); }
-.askQr span { font-size: .72cqw; color: var(--muted); overflow-wrap: anywhere; }
-.stage.withAsk .hud { left: 41%; }
+.askQr b { font-family: var(--display); font-weight: 600; font-size: 1.35cqw; color: var(--navy); }
+.askQr span { font-size: .65cqw; color: var(--muted); overflow-wrap: anywhere; }
+.stage.withAsk .hud { top: auto; bottom: 3%; left: 2.5%; }
 </style>
 </head><body>
 <div class="wrap">
@@ -358,5 +358,5 @@ textarea { resize: vertical; min-height: 60px; }
   </div></div>
 </div>
 
-<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120302"></script>
+<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120303"></script>
 </body></html>

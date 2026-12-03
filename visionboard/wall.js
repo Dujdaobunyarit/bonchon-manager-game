@@ -86,17 +86,17 @@ function layout() {
   if (S.ask) empty.hidden = true;
 }
 function tick(now) {
-  const t = reduce ? 0 : now / 1000, base = W * (W < 600 ? 0.2 : W < 900 ? 0.14 : 0.1);
+  const t = reduce ? 0 : now / 1000, base = S.ask ? W * 0.085 : W * (W < 600 ? 0.2 : W < 900 ? 0.14 : 0.1);
   for (const p of placed) {
     const el = boatEls.get(p.id); if (!el) continue;
     let x, y, sc, rot, z;
     if (S.mode === "river") {
       sc = 0.8 + p.depth * 0.3;
       const speed = 0.007 + p.depth * 0.006, L = 1.3, u = (((p.off + t * speed) % 1) + 1) % 1;
-      // with the questions panel, boards drift only across the right 60% of the board
-      const x0 = S.ask ? 0.4 * W : 0, AW = S.ask ? 0.6 * W : W;
-      x = x0 + (u * L - 0.15) * AW;
-      y = S.ask ? H * (0.3 + p.depth * 0.34) + Math.sin(t * 1.1 + p.ph) * H * 0.008
+      // with the questions row on top, boards drift below it and stop short of the QR corner
+      const AW = S.ask ? 0.86 * W : W;
+      x = (u * L - 0.15) * AW;
+      y = S.ask ? H * (0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
                 : H * (0.36 + p.depth * 0.42) + Math.sin(t * 1.1 + p.ph) * H * 0.008;
       rot = Math.sin(t * 0.7 + p.ph) * 7;
       z = 10 + Math.round(p.depth * 100);
@@ -105,14 +105,15 @@ function tick(now) {
       const a = p.oA * 6.283 + t * (0.12 - p.oRing * 0.02) * (p.oRing % 2 ? -1 : 1);
       const d = (Math.sin(a) + 1) / 2;
       sc = 0.55 + d * 0.55;
-      x = S.ask ? W * 0.68 + Math.cos(a) * W * 0.24 * ringR : W * 0.5 + Math.cos(a) * W * 0.4 * ringR;
-      y = H * 0.58 + Math.sin(a) * H * 0.2 * ringR + H * 0.12 * (1 - ringR) + Math.sin(t * 1.4 + p.ph) * H * 0.01;
+      x = S.ask ? W * 0.42 + Math.cos(a) * W * 0.34 * ringR : W * 0.5 + Math.cos(a) * W * 0.4 * ringR;
+      y = S.ask ? H * 0.64 + Math.sin(a) * H * 0.14 * ringR + Math.sin(t * 1.4 + p.ph) * H * 0.01
+                : H * 0.58 + Math.sin(a) * H * 0.2 * ringR + H * 0.12 * (1 - ringR) + Math.sin(t * 1.4 + p.ph) * H * 0.01;
       rot = Math.sin(t * 0.9 + p.ph) * 8 + Math.cos(a) * 6;
       z = 10 + Math.round(d * 100);
     }
     const w = base * sc;
-    // beside the questions panel, fade boards in as they leave the panel's edge
-    el.style.opacity = S.ask ? Math.max(0, Math.min(1, (x - w / 2 - 0.4 * W) / (0.05 * W))) : 1;
+    // with questions shown, fade boards out before they reach the QR in the bottom-right corner
+    el.style.opacity = S.ask ? Math.max(0, Math.min(1, (0.8 * W - (x + w / 2)) / (0.05 * W))) : 1;
     el.style.width = w + "px";
     el.style.fontSize = Math.max(7, w * 0.085) + "px";
     el.style.zIndex = z;
