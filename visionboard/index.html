@@ -184,6 +184,25 @@ textarea { resize: vertical; min-height: 60px; }
 .titem textarea { min-height: 54px; }
 .tsec .tadd { margin: 12px; font-size: 14px; }
 @media (max-width: 720px) { .titem .tg { grid-template-columns: 1fr; } }
+
+/* ---- questions + QR layer on the 16:9 board (for projecting) ---- */
+.stage { container-type: inline-size; }
+.ask { position: absolute; inset: 0; z-index: 250; display: grid; grid-template-columns: 1fr 29cqw; grid-template-rows: auto 1fr;
+  gap: 1.8cqw 3cqw; padding: 2.6cqw 3.4cqw 3cqw; }
+.askHead { grid-column: 1 / -1; justify-self: start; background: var(--paper); color: var(--navy); font-family: var(--display); font-weight: 600;
+  font-size: 3.3cqw; line-height: 1.15; padding: 1.1cqw 2cqw 1.2cqw; box-shadow: 0 .6cqw 1.2cqw rgba(0,0,0,.3); transform: rotate(-.6deg); }
+.askHead small { display: block; font-weight: 400; font-size: 1.45cqw; color: var(--muted); margin-top: .3cqw; }
+.askGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqw 1.8cqw; align-content: center; }
+.q { background: var(--c); color: var(--navy); padding: 1.3cqw 1.6cqw 1.4cqw; display: grid; gap: .35cqw; font-size: 1.55cqw; line-height: 1.3;
+  box-shadow: 0 .5cqw 1cqw rgba(0,0,0,.28); }
+.q:nth-child(odd) { transform: rotate(-.8deg); } .q:nth-child(even) { transform: rotate(.8deg); }
+.q b { font-family: var(--display); font-weight: 600; font-size: 2.15cqw; margin-bottom: .2cqw; }
+.askQr { position: relative; align-self: center; background: #fff; padding: 2cqw 1.6cqw 1.4cqw; display: grid; gap: .7cqw; justify-items: center;
+  text-align: center; box-shadow: 0 .8cqw 1.6cqw rgba(0,0,0,.35); transform: rotate(1.4deg); }
+.askPin { position: absolute; top: -1.6cqw; left: 50%; width: 3.4cqw; transform: translateX(-50%); filter: drop-shadow(.2cqw .3cqw .2cqw rgba(0,0,0,.35)); }
+.qrBox { width: 100%; } .qrBox svg { width: 100%; height: auto; display: block; }
+.askQr b { font-family: var(--display); font-weight: 600; font-size: 2.2cqw; color: var(--navy); }
+.askQr span { font-size: 1cqw; color: var(--muted); overflow-wrap: anywhere; }
 </style>
 </head><body>
 <div class="wrap">
@@ -210,12 +229,25 @@ textarea { resize: vertical; min-height: 60px; }
     <div class="boats" id="boats"></div>
     <div class="hud"><div class="big" id="count">Vision Board 2027</div><div class="small">Vision Board · Townhall</div></div>
     <div class="empty" id="empty">กำลังโหลดบอร์ด…</div>
+    <div class="ask" id="ask" hidden>
+      <div class="askHead">ปี 2027 ฉันอยากเห็นอะไรเปลี่ยนไป<small>เลือก 3 ด้านที่สำคัญกับตัวเอง แล้วหาภาพที่แทนชีวิตเมื่อทำสำเร็จ</small></div>
+      <div class="askGrid">
+        <div class="q" style="--c: var(--yellow)"><b>งาน & ทีม</b><span>• อยากสร้างผลงานอะไรที่ภูมิใจ</span><span>• อยากเป็นคนแบบไหนในทีม</span></div>
+        <div class="q" style="--c: var(--peach)"><b>ครอบครัว & คนสำคัญ</b><span>• อยากใช้เวลากับใครมากขึ้น</span><span>• ช่วงเวลาไหนที่อยากสร้างร่วมกัน</span></div>
+        <div class="q" style="--c: var(--sky)"><b>การเงิน</b><span>• อยากออม ลงทุน หรือปลดหนี้เท่าไหร่</span><span>• ของชิ้นใหญ่ที่อยากได้ด้วยเงินตัวเอง</span></div>
+        <div class="q" style="--c: var(--mint)"><b>สุขภาพกาย-ใจ</b><span>• นิสัยสุขภาพใหม่ 1 อย่างคืออะไร</span><span>• เวลาเหนื่อย ฉันจะพักใจด้วยวิธีไหน</span></div>
+        <div class="q" style="--c: var(--pink)"><b>พัฒนาตัวเอง</b><span>• อยากเรียนทักษะ ภาษา หรือคอร์สอะไร</span><span>• หนังสือ 1 เล่มที่จะอ่านให้จบ</span></div>
+        <div class="q" style="--c: var(--lilac)"><b>ความสุข & ประสบการณ์</b><span>• ที่ไหนที่อยากไปสักครั้ง</span><span>• สิ่งใหม่ที่อยากลองเป็นครั้งแรก</span></div>
+      </div>
+      <div class="askQr"><img class="askPin" src="web-assets/pin.png" alt=""><div class="qrBox" id="qrBox" role="img" aria-label="QR สำหรับเปิดหน้าอัปโหลดรูป"></div><b>สแกนเพื่ออัปโหลดรูป</b><span id="qrUrl"></span></div>
+    </div>
     <div class="note" id="note" hidden></div>
   </div>
 
   <div class="bar" id="bar">
     <div class="chips" id="chips" role="group" aria-label="กรองตามแผนก"></div>
     <div class="actions">
+      <button class="btn primary" id="askBtn" type="button">คำถาม + QR</button>
       <button class="btn" id="mode" type="button">โหมด: ลอยไปมา</button>
       <button class="btn" id="full" type="button">เต็มจอ</button>
     </div>
@@ -322,5 +354,5 @@ textarea { resize: vertical; min-height: 60px; }
   </div></div>
 </div>
 
-<script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js"></script>
+<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js"></script>
 </body></html>

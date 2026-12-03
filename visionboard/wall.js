@@ -83,6 +83,7 @@ function layout() {
   if (!S.loaded) return;
   empty.hidden = n > 0;
   empty.textContent = S.boards.size ? "แผนกนี้ยังไม่มีบอร์ด" : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
+  if (S.ask) empty.hidden = true;
 }
 function tick(now) {
   const t = reduce ? 0 : now / 1000, base = W * (W < 600 ? 0.2 : W < 900 ? 0.14 : 0.1);
@@ -114,6 +115,23 @@ function tick(now) {
   }
   requestAnimationFrame(tick);
 }
+
+/* ---------- questions + QR layer (project the board alone, no slides needed) ---------- */
+function drawQr() {
+  const url = location.origin + location.pathname;
+  try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qrBox").innerHTML = q.createSvgTag({ scalable: true, margin: 1 }); } catch {}
+  $("qrUrl").textContent = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+function setAsk(on) {
+  S.ask = on;
+  $("ask").hidden = !on; $("boats").hidden = on; document.querySelector(".hud").hidden = on;
+  if (on) { $("empty").hidden = true; if (!$("qrBox").firstChild) drawQr(); } else layout();
+  $("askBtn").textContent = on ? "กลับไปกระดาน" : "คำถาม + QR";
+}
+$("askBtn").onclick = () => setAsk(!S.ask);
+addEventListener("keydown", (e) => {
+  if ((e.key === "q" || e.key === "Q") && S.siteMode !== "team" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) setAsk(!S.ask);
+});
 
 /* ---------- mode, fullscreen, overlays ---------- */
 $("mode").onclick = () => { S.mode = S.mode === "river" ? "orbit" : "river"; $("mode").textContent = "โหมด: " + (S.mode === "river" ? "ลอยไปมา" : "หมุนวน"); };
