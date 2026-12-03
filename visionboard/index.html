@@ -85,7 +85,7 @@ h1 span { color: var(--red); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ---- overlays: torn paper panels ---- */
-.overlay { position: fixed; inset: 0; background: rgba(40,22,6,.6); display: grid; place-items: center; z-index: 500;
+.overlay { position: fixed; inset: 0; background: rgba(40,22,6,.6); display: grid; place-items: center; z-index: 800;
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .panel { position: relative; background: var(--paper); border: 10px solid var(--blue); border-radius: 4px; width: min(560px, 100%); max-height: 100%; overflow: auto;
   padding: 26px 22px 22px; display: grid; gap: 14px; color: var(--ink); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
@@ -205,6 +205,39 @@ textarea { resize: vertical; min-height: 60px; }
 .askQr b { font-family: var(--display); font-weight: 600; font-size: 1.35cqw; color: var(--navy); }
 .askQr span { font-size: .65cqw; color: var(--muted); overflow-wrap: anywhere; }
 .stage.withAsk .hud { top: auto; bottom: 3%; left: 2.5%; }
+
+/* ---- presentation mode (event deck, 16:9, navy) ---- */
+.deck { position: fixed; inset: 0; z-index: 700; background: #05070f; display: grid; grid-template-rows: 1fr auto; }
+.deckArea { container-type: size; min-height: 0; display: grid; place-items: center; }
+.deckSlide { position: relative; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; max-width: 100%; overflow: hidden; background: #192139; container-type: inline-size; }
+.dImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+.deckBar { display: flex; align-items: center; gap: 10px; padding: 8px max(14px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+  background: #0b1020; color: #c9d1ea; font-family: var(--display); transition: opacity .3s; }
+.deck.idle .deckBar { opacity: 0; } .deck.idle { cursor: none; }
+.dbtn { font-family: var(--display); font-size: 15px; background: #1f2a4d; color: #fff; border: 1px solid #34406b; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+.dbtn:hover { background: #2a3766; } .dbtn[disabled] { opacity: .35; cursor: default; }
+.dbtn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.dMode { background: var(--yellow); color: var(--navy); border-color: var(--yellow); }
+.dCount { min-width: 4.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.dSpacer { flex: 1; }
+.dTeam { position: absolute; inset: 0; background: #192139 center / cover no-repeat; display: grid; grid-template-rows: auto 1fr auto; gap: 2.2cqw;
+  padding: 6.4cqw 4.4cqw 7cqw; color: #fff; }
+.dTeam h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 3.6cqw; line-height: 1.15; }
+.dTeam .prWrap { overflow: hidden; min-height: 0; align-self: stretch; }
+.dTeam .prFoot { font-size: 1.3cqw; margin: 0; color: #b9c3df; }
+.dNote { font-family: var(--display); font-size: 2cqw; color: #b9c3df; margin: 0; }
+/* the live board inside the navy deck */
+.stage.navy { border: 0; border-radius: 0; box-shadow: none; background: #192139 center / cover no-repeat; width: 100%; }
+.stage.navy .askSide { top: 5.2cqw; left: 4.4cqw; right: 4.4cqw; gap: 1.6cqw; }
+.stage.navy .askHead { background: none; box-shadow: none; transform: none; padding: 0; color: #fff; font-size: 3.6cqw; }
+.stage.navy .askHead small { display: block; margin: .5cqw 0 0; color: #b9c3df; font-size: 1.15cqw; }
+.stage.navy .q { background: #222c4d; border: 1px solid #34406b; color: #e6eaf6; transform: none; box-shadow: none; }
+.stage.navy .q b { color: var(--c); }
+.stage.navy .askQr { transform: none; border-radius: 4px; bottom: 7.5cqw; }
+.stage.navy .askPin { display: none; }
+.stage.navy .hud { background: #222c4d; color: #fff; transform: none; box-shadow: none; border: 1px solid #34406b; bottom: 13%; left: 4.4%; }
+.stage.navy .hud .small { color: #b9c3df; }
+.stage.navy .hud { padding: .6cqw 1.1cqw .7cqw; } .stage.navy .hud .big { font-size: 1.6cqw; } .stage.navy .hud .small { font-size: .85cqw; }
 </style>
 </head><body>
 <div class="wrap">
@@ -222,7 +255,8 @@ textarea { resize: vertical; min-height: 60px; }
     <strong>แอดมิน</strong>
     <button class="btn" id="mdPersonal" type="button" aria-pressed="false">Vision Board ส่วนตัว</button>
     <button class="btn" id="mdTeam" type="button" aria-pressed="false">Team Vision Board</button>
-    <button class="btn primary" id="openPresent" type="button" hidden>ดูผลแต่ละแผนก (ฉายจอ)</button>
+    <button class="btn primary" id="openDeck" type="button">▶ นำเสนอสไลด์</button>
+    <button class="btn" id="openPresent" type="button" hidden>ดูผลแต่ละแผนก (ฉายจอ)</button>
     <button class="btn" id="adOut" type="button">ออกจากแอดมิน</button>
     <span class="msg" id="abMsg" role="status"></span>
   </div>
@@ -359,5 +393,18 @@ textarea { resize: vertical; min-height: 60px; }
   </div></div>
 </div>
 
-<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120305"></script>
+<div class="deck" id="deck" hidden>
+  <div class="deckArea"><div class="deckSlide" id="deckSlide"></div></div>
+  <div class="deckBar">
+    <button class="dbtn" id="dPrev" type="button" aria-label="สไลด์ก่อนหน้า">◀ ก่อนหน้า</button>
+    <span class="dCount" id="dCount"></span>
+    <button class="dbtn" id="dNext" type="button" aria-label="สไลด์ถัดไป">ถัดไป ▶</button>
+    <button class="dbtn dMode" id="dMode" type="button" hidden></button>
+    <span class="dSpacer"></span>
+    <button class="dbtn" id="dFull" type="button">เต็มจอ</button>
+    <button class="dbtn" id="dExit" type="button">ออกจากสไลด์</button>
+  </div>
+</div>
+
+<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120306"></script>
 </body></html>

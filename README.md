@@ -98,3 +98,7 @@ node test/dev-server.mjs
 เพิ่มแอดมินของ Vision Board (นอกจาก elle ของเกม) ได้ด้วยคำสั่งท้ายไฟล์ `supabase/visionboard_admins.sql` แอดมินเหล่านี้ใช้ได้เฉพาะหน้า Vision Board ไม่มีสิทธิ์ในเกม และต้องล็อกอินใหม่ทุก 2 วัน
 
 ทุกครั้งที่แก้ `visionboard/wall.js` ให้เปลี่ยนเลขใน `wall.js?v=...` ท้าย `visionboard/index.html` ด้วย ไม่อย่างนั้นเบราว์เซอร์ที่จำไฟล์เก่าไว้ (GitHub Pages ให้จำได้ 10 นาที) จะได้หน้าใหม่กับโค้ดเก่า
+
+### โหมดนำเสนอสไลด์
+
+แอดมินกด "▶ นำเสนอสไลด์" ในแถบแอดมิน (หรือเปิด `/visionboard/#present`) จะได้สไลด์ 16:9 พร้อมปุ่มก่อนหน้า/ถัดไป ใช้ปุ่มลูกศร, Space, PageUp/PageDown หรือรีโมตพรีเซนต์ได้ `F` เต็มจอ `Esc` ออก รายการสไลด์เก็บใน Supabase (`vb.settings` คีย์ `deck`): สไลด์รูปอยู่ใน bucket `visionboard` และมีช่องสไลด์สด `board` (คำถาม + QR + บอร์ดที่ลอย) กับ `team` (ผลของแต่ละแผนก 6 หน้า) แผนกใช้ชื่อตามเด็ค: Marketing, P&C, L&D, Operations, Finance, R&D

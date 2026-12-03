@@ -1,6 +1,6 @@
 // Vision Board 2027 wall. Data lives in Supabase schema vb (supabase/visionboard.sql); this page only calls the vb_* functions.
-const DEPTS = ["Marketing", "HR", "Training", "Operations", "Finance", "R&D", "อื่น ๆ"];
-const CHIPC = { "Marketing": "var(--yellow)", "HR": "var(--pink)", "Training": "var(--mint)", "Operations": "var(--sky)", "Finance": "var(--peach)", "R&D": "var(--lilac)" };
+const DEPTS = ["Marketing", "P&C", "L&D", "Operations", "Finance", "R&D", "อื่น ๆ"];
+const CHIPC = { "Marketing": "var(--yellow)", "P&C": "var(--pink)", "L&D": "var(--mint)", "Operations": "var(--sky)", "Finance": "var(--peach)", "R&D": "var(--lilac)" };
 const $ = (id) => document.getElementById(id);
 const CFG = window.MM_CONFIG || {};
 const BUCKET = "visionboard";
@@ -113,7 +113,7 @@ function tick(now) {
       // with the questions row on top, boards drift below it and stop short of the QR corner
       const AW = S.ask ? 0.86 * W : W;
       x = (u * L - 0.15) * AW;
-      y = S.ask ? H * (0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
+      y = S.ask ? H * (S.navy ? 0.55 + p.depth * 0.26 : 0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
                 : H * (0.36 + p.depth * 0.42) + Math.sin(t * 1.1 + p.ph) * H * 0.008;
       rot = Math.sin(t * 0.7 + p.ph) * 7;
       z = 10 + Math.round(p.depth * 100);
@@ -133,7 +133,7 @@ function tick(now) {
     let op = S.ask ? Math.max(0, Math.min(1, (0.8 * W - (x + w / 2)) / (0.05 * W))) : 1;
     if (S.spotOn && p.id === spot.id && k > 0) {
       const perH = 0.88 / (AR.get(p.id) || 4 / 3) + 0.28;
-      const A = S.ask ? { cx: 0.42 * W, cy: 0.655 * H, mw: 0.34 * W, mh: 0.58 * H } : { cx: 0.5 * W, cy: 0.54 * H, mw: 0.42 * W, mh: 0.8 * H };
+      const A = S.ask ? (S.navy ? { cx: 0.44 * W, cy: 0.69 * H, mw: 0.34 * W, mh: 0.5 * H } : { cx: 0.42 * W, cy: 0.655 * H, mw: 0.34 * W, mh: 0.58 * H }) : { cx: 0.5 * W, cy: 0.54 * H, mw: 0.42 * W, mh: 0.8 * H };
       const tw = Math.min(A.mw, A.mh / perH);
       x += (A.cx - x) * k; y += (A.cy - y) * k; w += (tw - w) * k; rot *= 1 - k; op += (1 - op) * k; z = 200;
     }
@@ -209,13 +209,16 @@ async function refresh() {
       S.done = m.done || [];
       const next = m.mode === "team" ? "team" : "personal";
       if (next !== S.siteMode) { S.siteMode = next; applyMode(); }
-      if (S.siteMode === "personal") {
+      S.deck = Array.isArray(m.deck) ? m.deck : [];
+      if (S.siteMode === "personal" || S.deckOpen) {
         const data = await rpc("vb_list", { p_key: KEY });
         S.boards = new Map((data.boards || []).map((b) => [b.id, b]));
         S.loaded = true; layout(); if (S.openId) renderDetail();
       }
       S.loaded = true; $("note").hidden = true;
-      if (S.siteMode === "team") { renderTeamChips(); if (S.lockedNow) loadMyPlan(); if (adminToken) refreshPlans(); }
+      if (S.siteMode === "team") { renderTeamChips(); if (S.lockedNow) loadMyPlan(); }
+      if (adminToken && (S.siteMode === "team" || S.deckOpen)) refreshPlans();
+      if (S.deckOpen) deckBar();
     } catch {
       $("note").hidden = false; $("note").textContent = "เชื่อมต่อไม่ได้ กำลังลองใหม่…";
       if (!S.loaded) $("empty").textContent = "เชื่อมต่อข้อมูลไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
@@ -375,7 +378,7 @@ const TEAM_DEPTS = DEPTS.slice(0, 6);
 S.myDept = store("vb_dept");
 function applyMode() {
   const team = S.siteMode === "team";
-  $("stage").hidden = team; $("bar").hidden = team; $("team").hidden = !team; $("openUpload").hidden = team;
+  $("stage").hidden = team && !S.deckOpen; $("bar").hidden = team; $("team").hidden = !team; $("openUpload").hidden = team;
   $("hMain").textContent = team ? "Team Vision Board" : "Vision Board";
   $("subT").textContent = team ? "ตัวแทนแต่ละแผนกเขียนสิ่งที่จะทำให้แผนกอื่น แผนกละ 1–3 ข้อ ไม่บังคับ"
     : "อัปโหลด Vision Board ของคุณ แล้วปักหมุดลอยไปกับเพื่อน ๆ ทุกแผนก";
@@ -519,6 +522,7 @@ async function refreshPlans() {
   try { const r = await rpc("vb_team_admin_list", { p_token: adminToken }); plans = r.plans || []; }
   catch (err) { return adminFail(err); }
   if (!$("prOv").hidden) renderPresent();
+  if (S.deckOpen && deckSlides[S.di]?.t === "team") showSlide(S.di);
 }
 $("openPresent").onclick = async () => {
   await refreshPlans();
@@ -573,6 +577,118 @@ $("prDel").onclick = async () => {
   await refresh(); refreshPlans();
 };
 
+/* ---------- presentation mode: the event deck in 16:9 with back/next, live slides built in ---------- */
+// The deck list lives in Supabase (vb.settings 'deck'): image slides from the visionboard bucket, plus live slots:
+// 'board' = questions + QR + floating boards (navy), 'team' = one results slide per department.
+let deckSlides = [];
+const stageHome = document.createComment("stage home");
+$("stage").before(stageHome);
+function buildDeck() {
+  deckSlides = [];
+  for (const e of S.deck || []) {
+    if (e.t === "team") TEAM_DEPTS.forEach((d) => deckSlides.push({ t: "team", dept: d, bg: e.bg }));
+    else deckSlides.push(e);
+  }
+}
+function stageOut() {
+  const st = $("stage");
+  if (st.parentNode !== stageHome.parentNode || st.previousSibling !== stageHome) stageHome.after(st);
+  st.classList.remove("navy"); st.style.backgroundImage = ""; S.navy = false;
+  st.hidden = S.siteMode === "team";
+  if (S.ask) setAsk(false);
+  setTimeout(resize, 50);
+}
+function showSlide(i) {
+  if (!deckSlides.length) return;
+  S.di = Math.max(0, Math.min(deckSlides.length - 1, i));
+  const sl = deckSlides[S.di], box = $("deckSlide");
+  if (sl.t !== "board" && $("stage").parentNode === box) stageOut();
+  [...box.children].forEach((c) => { if (c.id !== "stage") c.remove(); });
+  if (sl.t === "img") {
+    const im = document.createElement("img"); im.className = "dImg"; im.alt = "สไลด์ " + (S.di + 1); im.src = imgUrl(sl.img); box.append(im);
+  } else if (sl.t === "board") {
+    const st = $("stage"); st.hidden = false; st.classList.add("navy"); S.navy = true;
+    if (sl.bg) st.style.backgroundImage = 'url("' + imgUrl(sl.bg) + '")';
+    box.append(st); if (!S.ask) setAsk(true); setTimeout(resize, 30);
+  } else if (sl.t === "team") {
+    const wrap = document.createElement("div"); wrap.className = "dTeam";
+    if (sl.bg) wrap.style.backgroundImage = 'url("' + imgUrl(sl.bg) + '")';
+    const h = document.createElement("h2"); h.textContent = "แผนก " + sl.dept + " จะทำอะไรให้แผนกอื่น";
+    const tw = document.createElement("div"); tw.className = "prWrap";
+    const foot = document.createElement("p"); foot.className = "prFoot";
+    const p = planOf(sl.dept);
+    if (!adminToken) { const m = document.createElement("p"); m.className = "dNote"; m.textContent = "ล็อกอินแอดมินเพื่อแสดงผลของแต่ละแผนก"; tw.append(m); }
+    else {
+      const t = document.createElement("table"); t.className = "prTable";
+      t.innerHTML = '<thead><tr><th>#</th><th>ให้แผนก</th><th>Pain Point ที่เขาเจอ<br>(เรื่อง process)</th><th>Resolution<br>เราจะ...</th><th>Result ที่วัดได้</th><th>ภายใน</th><th>Owner</th></tr></thead>';
+      const body = document.createElement("tbody");
+      if (p) p.rows.forEach((r, k) => {
+        const tr = document.createElement("tr");
+        [String(k + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((v) => { const td = document.createElement("td"); td.textContent = v || "–"; tr.append(td); });
+        body.append(tr);
+      });
+      else { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 7; td.className = "empty"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr); }
+      t.append(body); tw.append(t);
+      foot.textContent = p ? "ตัวแทน: " + p.rep : "";
+    }
+    wrap.append(h, tw, foot); box.append(wrap);
+    if (adminToken && p) { // long answers shrink to fit the slide
+      const t = wrap.querySelector(".prTable"); let size = 1.9; t.style.fontSize = size + "cqw";
+      while (size > 1.05 && t.offsetHeight > tw.clientHeight + 1) { size -= 0.1; t.style.fontSize = size.toFixed(2) + "cqw"; }
+    }
+  }
+  deckBar();
+}
+// the web's mode follows the activity: say when the page staff see doesn't match this slide
+function deckBar() {
+  if (!S.deckOpen) return;
+  $("dCount").textContent = (S.di + 1) + " / " + deckSlides.length;
+  $("dPrev").disabled = S.di <= 0; $("dNext").disabled = S.di >= deckSlides.length - 1;
+  const want = deckSlides[S.di]?.want, now = S.siteMode, label = { personal: "Vision Board ส่วนตัว", team: "Team Vision Board" };
+  const btn = $("dMode");
+  btn.hidden = !want || want === now || !adminToken;
+  btn.textContent = "มือถือพนักงานยังเป็น " + (label[now] || "") + " · กดเพื่อสลับเป็น " + (label[want] || "");
+  btn.onclick = () => setSiteMode(want);
+}
+async function openDeck() {
+  buildDeck();
+  if (!deckSlides.length) { adMsg("ยังไม่มีสไลด์ในระบบ"); return; }
+  S.deckOpen = true; $("deck").hidden = false; document.body.style.overflow = "hidden";
+  deckSlides.forEach((d) => { if (d.t === "img") { const im = new Image(); im.src = imgUrl(d.img); } });
+  if (adminToken) await refreshPlans();
+  refresh(); showSlide(S.di || 0); deckIdle();
+}
+function closeDeck() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  S.deckOpen = false; stageOut(); $("deck").hidden = true; document.body.style.overflow = "";
+  [...$("deckSlide").children].forEach((c) => c.remove());
+  if (location.hash === "#present") history.replaceState(null, "", location.pathname);
+}
+$("dPrev").onclick = () => showSlide(S.di - 1);
+$("dNext").onclick = () => showSlide(S.di + 1);
+$("dExit").onclick = closeDeck;
+$("dFull").onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await $("deck").requestFullscreen(); } catch {} };
+$("openDeck").onclick = () => openDeck();
+$("deckSlide").addEventListener("click", (e) => { if (e.target.classList.contains("dImg")) showSlide(S.di + 1); });
+let idleT = null;
+function deckIdle() { $("deck").classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (document.fullscreenElement) $("deck").classList.add("idle"); }, 2500); }
+$("deck").addEventListener("mousemove", deckIdle);
+document.addEventListener("fullscreenchange", () => { if (S.deckOpen) { setTimeout(resize, 60); deckIdle(); } });
+addEventListener("keydown", (e) => {
+  if (!S.deckOpen || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || !$("dtOv").hidden || !$("adOv").hidden) return;
+  const k = e.key;
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) showSlide(S.di + 1);
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) showSlide(S.di - 1);
+  else if (k === "Home") showSlide(0);
+  else if (k === "End") showSlide(deckSlides.length - 1);
+  else if (k === "f" || k === "F") $("dFull").click();
+  else if (k === "Escape") { if (!document.fullscreenElement) closeDeck(); }
+  else if (k === "z" || k === "Z") setSpot(!S.spotOn);
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation(); deckIdle();
+}, true);
+S.di = 0;
+
 /* ---------- start ---------- */
 buildChips();
 new ResizeObserver(resize).observe($("stage"));
@@ -585,6 +701,7 @@ if (window.supabase && CFG.supabaseUrl) {
   setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   checkHash(); adminUI();
+  if (location.hash === "#present") setTimeout(openDeck, 1500);
 } else {
   $("empty").textContent = "โหลดระบบไม่สำเร็จ ลองเปิดหน้าใหม่";
 }
