@@ -145,21 +145,24 @@ textarea { resize: vertical; min-height: 60px; }
 .msg:empty { display: none; }
 .adminEntry { display: flex; justify-content: center; }
 .adminEntry .btn { font-size: 14px; background: rgba(255,255,255,.85); }
-.present { position: fixed; inset: 0; z-index: 600; background: #18213b; color: #fff; display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; overflow: auto;
+.present { position: fixed; inset: 0; z-index: 600; background: #0e1428; color: #fff; display: grid; grid-template-rows: auto 1fr; gap: 12px; overflow: hidden;
   padding: max(20px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px)); }
-.present h2 { font-family: var(--display); font-weight: 600; font-size: clamp(26px, 4vw, 56px); margin: 0; line-height: 1.15; text-wrap: balance; }
+.prArea { container-type: size; min-height: 0; display: grid; place-items: center; }
+.prSlide { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; max-width: 100%; background: #18213b; box-sizing: border-box;
+  container-type: inline-size; display: grid; grid-template-rows: auto 1fr auto; gap: 2.2cqw; padding: 3.6cqw 4.4cqw 2.6cqw; overflow: hidden; box-shadow: 0 0 0 1px #2a3560; }
+.present h2 { font-family: var(--display); font-weight: 600; font-size: 4.2cqw; margin: 0; line-height: 1.15; text-wrap: balance; }
 .prTop { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
 .present .chip[aria-pressed="true"] { outline-color: #fff; }
-.prWrap { overflow: auto; align-self: start; }
-.prTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: clamp(14px, 1.7vw, 30px); color: #1f2347; background: #fff; }
+.prWrap { overflow: hidden; align-self: stretch; min-height: 0; }
+.prTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 2.05cqw; color: #1f2347; background: #fff; }
 .prTable th { background: #b4e4cc; font-family: var(--display); font-weight: 600; text-align: left; padding: .55em .6em; line-height: 1.2; }
 .prTable td { padding: .75em .6em; border-top: 1px solid #e3e5f0; vertical-align: top; overflow-wrap: anywhere; line-height: 1.35; }
 .prTable td:first-child { font-family: var(--display); font-weight: 600; text-align: center; }
 .prTable th:nth-child(1) { width: 4%; } .prTable th:nth-child(2) { width: 12%; } .prTable th:nth-child(3) { width: 22%; }
 .prTable th:nth-child(4) { width: 24%; } .prTable th:nth-child(5) { width: 17%; } .prTable th:nth-child(6) { width: 9%; } .prTable th:nth-child(7) { width: 12%; }
 .prTable td.empty { text-align: center; color: #5a5a6e; padding: 2em 1em; font-family: var(--display); }
-.prFoot { margin: 0; color: #b9c3df; font-size: clamp(13px, 1.3vw, 20px); }
-@media (max-width: 720px) { .trow .tg { grid-template-columns: 1fr; } .prTable { font-size: 13px; } }
+.prFoot { margin: 0; color: #b9c3df; font-size: 1.4cqw; }
+@media (max-width: 720px) { .trow .tg { grid-template-columns: 1fr; } }
 </style>
 </head><body>
 <div class="wrap">
@@ -286,6 +289,7 @@ textarea { resize: vertical; min-height: 60px; }
       <button class="btn" id="prClose" type="button">ปิด</button>
     </div>
   </div>
+  <div class="prArea"><div class="prSlide">
   <h2 id="prTitle"></h2>
   <div class="prWrap">
     <table class="prTable">
@@ -294,6 +298,7 @@ textarea { resize: vertical; min-height: 60px; }
     </table>
   </div>
   <p class="prFoot" id="prFoot"></p>
+  </div></div>
 </div>
 
 <script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js"></script>

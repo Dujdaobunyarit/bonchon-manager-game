@@ -475,7 +475,17 @@ function renderPresent() {
   }
   $("prFoot").textContent = p ? "ตัวแทน: " + p.rep : "ใช้ ← → เพื่อเปลี่ยนแผนก";
   $("prDel").hidden = !p;
+  fitPresent();
 }
+// long answers: shrink the table text until it fits the 16:9 slide
+function fitPresent() {
+  const table = document.querySelector(".prTable"), wrap = document.querySelector(".prWrap");
+  let size = 2.05;
+  table.style.fontSize = size + "cqw";
+  while (size > 1.1 && table.offsetHeight > wrap.clientHeight + 1) { size -= 0.1; table.style.fontSize = size.toFixed(2) + "cqw"; }
+}
+addEventListener("resize", () => { if (!$("prOv").hidden) fitPresent(); });
+document.addEventListener("fullscreenchange", () => { if (!$("prOv").hidden) setTimeout(fitPresent, 60); });
 $("prClose").onclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); hide("prOv"); };
 $("prFull").onclick = async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); else await $("prOv").requestFullscreen(); } catch {}
