@@ -2,6 +2,17 @@
 const DEPTS = ["Marketing", "P&C", "L&D", "Operations", "Finance", "R&D", "อื่น ๆ"];
 const CHIPC = { "Marketing": "var(--yellow)", "P&C": "var(--pink)", "L&D": "var(--mint)", "Operations": "var(--sky)", "Finance": "var(--peach)", "R&D": "var(--lilac)" };
 const $ = (id) => document.getElementById(id);
+// GitHub Pages lets browsers keep index.html for 10 minutes. If such an old page loaded this newer script,
+// the styles and the code don't match: reload once at a fresh address to get the page that goes with it.
+const BUILD = "2026120311"; // keep equal to wall.js?v= in index.html
+(() => {
+  const v = ((document.currentScript?.src || "").match(/[?&]v=(\d+)/) || [])[1];
+  if (!v || v === BUILD) return;
+  let tried = null; try { tried = sessionStorage.getItem("vb_build"); sessionStorage.setItem("vb_build", BUILD); } catch {}
+  if (tried === BUILD) return;
+  const u = new URL(location.href); u.searchParams.set("r", BUILD); location.replace(u.href);
+  throw new Error("old page in cache, reloading");
+})();
 const CFG = window.MM_CONFIG || {};
 const BUCKET = "visionboard";
 const S = { boards: new Map(), filter: "ทั้งหมด", mode: "river", openId: null, loaded: false, siteMode: null, done: [], myDept: null, lockedNow: false, prIdx: 0 };
@@ -551,7 +562,7 @@ function renderPresent() {
     });
   } else {
     const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 7; td.className = "empty"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr);
+    td.colSpan = 7; td.className = "noplan"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr);
   }
   $("prFoot").textContent = p ? "ตัวแทน: " + p.rep : "ใช้ ← → เพื่อเปลี่ยนแผนก";
   $("prDel").hidden = !p;
@@ -639,18 +650,23 @@ function showSlide(i) {
     const foot = document.createElement("p"); foot.className = "prFoot";
     const p = planOf(S.teamDept);
     if (!adminToken) { const m = document.createElement("p"); m.className = "dNote"; m.textContent = "ล็อกอินแอดมินเพื่อแสดงผลของแต่ละแผนก"; tw.append(m); }
-    else {
+    else if (!p) {
+      const m = document.createElement("div"); m.className = "dEmpty";
+      const b = document.createElement("b"); b.textContent = S.teamDept + " ยังไม่ได้ส่ง";
+      const sm = document.createElement("span"); sm.textContent = "ผลจะขึ้นตรงนี้ทันทีที่ตัวแทนกดส่ง · หรือเลือกแผนกอื่นด้านบน";
+      m.append(b, sm); tw.append(m);
+      foot.textContent = "คลิกแผนกด้านบน หรือกดเลข 1–6 เพื่อเลือกแผนก";
+    } else {
       const t = document.createElement("table"); t.className = "prTable";
       t.innerHTML = '<thead><tr><th>#</th><th>ให้แผนก</th><th>Pain Point ที่เขาเจอ<br>(เรื่อง process)</th><th>Resolution<br>เราจะ...</th><th>Result ที่วัดได้</th><th>ภายใน</th><th>Owner</th></tr></thead>';
       const body = document.createElement("tbody");
-      if (p) p.rows.slice(from, from + TEAM_PER_SLIDE).forEach((r, k) => {
+      p.rows.slice(from, from + TEAM_PER_SLIDE).forEach((r, k) => {
         const tr = document.createElement("tr");
         [String(from + k + 1), r.to, r.pain, r.resolution, r.result, r.by, r.owner].forEach((v) => { const td = document.createElement("td"); td.textContent = v || "–"; tr.append(td); });
         body.append(tr);
       });
-      else { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 7; td.className = "empty"; td.textContent = "แผนกนี้ยังไม่ได้ส่ง"; tr.append(td); body.append(tr); }
       t.append(body); tw.append(t);
-      foot.textContent = (p ? "ตัวแทน: " + p.rep + " · " : "") + (S.teamPage < pages - 1 ? "กด ถัดไป เพื่อดูข้อต่อไปของแผนกนี้" : "คลิกแผนกด้านบน หรือกดเลข 1–6 เพื่อเลือกแผนกถัดไป");
+      foot.textContent = "ตัวแทน: " + p.rep + " · " + (S.teamPage < pages - 1 ? "กด ถัดไป เพื่อดูข้อต่อไปของแผนกนี้" : "คลิกแผนกด้านบน หรือกดเลข 1–6 เพื่อเลือกแผนกถัดไป");
     }
     wrap.append(h, tabs, tw, foot); box.append(wrap);
     if (adminToken && p) { // long answers shrink to fit the slide

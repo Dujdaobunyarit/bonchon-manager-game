@@ -161,7 +161,7 @@ textarea { resize: vertical; min-height: 60px; }
 .prTable th:nth-child(1) { width: 4%; } .prTable th:nth-child(2) { width: 14%; } .prTable th:nth-child(3) { width: 21%; }
 .prTable td:nth-child(2) { overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
 .prTable th:nth-child(4) { width: 23%; } .prTable th:nth-child(5) { width: 17%; } .prTable th:nth-child(6) { width: 9%; } .prTable th:nth-child(7) { width: 12%; }
-.prTable td.empty { text-align: center; color: #5a5a6e; padding: 2em 1em; font-family: var(--display); }
+.prTable td.noplan { text-align: center; color: #5a5a6e; padding: 2em 1em; font-family: var(--display); }
 .prFoot { margin: 0; color: #b9c3df; font-size: 1.4cqw; }
 @media (max-width: 720px) { .trow .tg { grid-template-columns: 1fr; } }
 
@@ -236,6 +236,8 @@ textarea { resize: vertical; min-height: 60px; }
 .dTab:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .stage.withAsk .empty { top: 66%; left: 45%; white-space: pre-line; }
 .stage.navy .empty { background: none; box-shadow: none; transform: translate(-50%, -50%); border: 2px dashed #34406b; color: #b9c3df; font-size: 1.7cqw; line-height: 1.5; padding: 2.4cqw 4cqw; border-radius: .6cqw; }
+.dEmpty { height: 100%; display: grid; place-content: center; text-align: center; gap: .8cqw; border: 2px dashed #34406b; border-radius: .8cqw; font-family: var(--display); }
+.dEmpty b { font-size: 3cqw; font-weight: 600; color: #fff; } .dEmpty span { font-size: 1.4cqw; color: #b9c3df; }
 .dNote { font-family: var(--display); font-size: 2cqw; color: #b9c3df; margin: 0; }
 /* the live board inside the navy deck */
 .stage.navy { border: 0; border-radius: 0; box-shadow: none; background: #192139 center / cover no-repeat; width: 100%; }
@@ -417,5 +419,5 @@ textarea { resize: vertical; min-height: 60px; }
   </div>
 </div>
 
-<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120310"></script>
+<script src="../vendor/qrcode.js"></script><script src="../vendor/supabase.js"></script><script src="../config.js"></script><script src="wall.js?v=2026120311"></script>
 </body></html>
