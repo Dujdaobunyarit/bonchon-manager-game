@@ -4,7 +4,7 @@ const CHIPC = { "Marketing": "var(--yellow)", "P&C": "var(--pink)", "L&D": "var(
 const $ = (id) => document.getElementById(id);
 // GitHub Pages lets browsers keep index.html for 10 minutes. If such an old page loaded this newer script,
 // the styles and the code don't match: reload once at a fresh address to get the page that goes with it.
-const BUILD = "2026120311"; // keep equal to wall.js?v= in index.html
+const BUILD = "2026120312"; // keep equal to wall.js?v= in index.html
 (() => {
   const v = ((document.currentScript?.src || "").match(/[?&]v=(\d+)/) || [])[1];
   if (!v || v === BUILD) return;
@@ -82,7 +82,7 @@ function layout() {
   const list = visibleBoards();
   const ids = new Set(list.map((b) => b.id));
   for (const [id, el] of boatEls) if (!ids.has(id)) { el.remove(); boatEls.delete(id); }
-  const n = list.length, lanes = Math.max(1, Math.min(5, Math.ceil(n / 3)));
+  const n = list.length, lanes = Math.max(1, Math.min(S.ask ? 7 : 5, Math.ceil(n / (S.ask ? 4 : 3))));
   const perLane = Array.from({ length: lanes }, () => []);
   list.forEach((b, i) => perLane[i % lanes].push(b.id));
   placed = [];
@@ -107,7 +107,9 @@ function layout() {
 const SPOT_MS = 6500, SPOT_GROW = 700, spot = { i: -1, id: null, start: 0 };
 const ease = (v) => v * v * (3 - 2 * v);
 function tick(now) {
-  const t = reduce ? 0 : now / 1000, base = S.ask ? W * 0.11 : W * (W < 600 ? 0.22 : W < 900 ? 0.17 : 0.13);
+  // the more boards, the smaller each one, so 60+ boards still read as a wall instead of a pile
+  const many = Math.max(1, placed.length), dens = S.ask ? Math.max(0.58, Math.min(1, Math.sqrt(22 / many))) : Math.max(0.65, Math.min(1, Math.sqrt(30 / many)));
+  const t = reduce ? 0 : now / 1000, base = dens * (S.ask ? W * 0.11 : W * (W < 600 ? 0.22 : W < 900 ? 0.17 : 0.13));
   let k = 0;
   if (S.spotOn && placed.length) {
     if (!spot.id || now - spot.start > SPOT_MS || !placed.some((p) => p.id === spot.id)) {
@@ -125,7 +127,7 @@ function tick(now) {
       // with the questions row on top, boards drift below it and stop short of the QR corner
       const AW = S.ask ? 0.86 * W : W;
       x = (u * L - 0.15) * AW;
-      y = S.ask ? H * (S.navy ? 0.55 + p.depth * 0.26 : 0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
+      y = S.ask ? H * (S.navy ? 0.53 + p.depth * 0.27 : 0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
                 : H * (0.36 + p.depth * 0.42) + Math.sin(t * 1.1 + p.ph) * H * 0.008;
       rot = Math.sin(t * 0.7 + p.ph) * 7;
       z = 10 + Math.round(p.depth * 100);
@@ -149,10 +151,10 @@ function tick(now) {
       const tw = Math.min(A.mw, A.mh / perH);
       x += (A.cx - x) * k; y += (A.cy - y) * k; w += (tw - w) * k; rot *= 1 - k; op += (1 - op) * k; z = 200;
     }
-    el.style.opacity = op;
-    el.style.width = w + "px";
-    el.style.fontSize = Math.max(7, w * 0.085) + "px";
-    el.style.zIndex = z;
+    el.style.opacity = op.toFixed(3);
+    // only touch size and stacking when they change: resizing 60+ boards every frame makes slow laptops stutter
+    if (Math.abs(w - (p.lw || 0)) > 0.4) { p.lw = w; el.style.width = w + "px"; el.style.fontSize = Math.max(7, w * 0.085) + "px"; }
+    if (p.lz !== z) { p.lz = z; el.style.zIndex = z; }
     const hEst = w * (0.88 / (AR.get(p.id) || 4 / 3) + 0.28); // photo + caption, so tall boards stay centred
     el.style.transform = `translate(${x - w / 2}px, ${y - hEst / 2}px) rotate(${rot}deg)`;
   }
