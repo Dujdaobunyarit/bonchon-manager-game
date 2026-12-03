@@ -51,8 +51,14 @@ function makeBoat(id) {
   img.onerror = () => { img.removeAttribute("src"); };
   $("boats").append(el); boatEls.set(id, el); return el;
 }
+// each board keeps its photo's own shape (landscape or portrait), clamped so extremes still fit
+const AR = new Map();
+const clampAr = (r) => Math.min(1.9, Math.max(0.6, r || 4 / 3));
 function fillBoat(el, b) {
   const img = el.querySelector(".ph"), src = imgUrl(b.img);
+  if (!AR.has(b.id)) AR.set(b.id, clampAr(b.w / b.h));
+  img.onload = () => { if (img.naturalWidth) { AR.set(b.id, clampAr(img.naturalWidth / img.naturalHeight)); img.style.aspectRatio = AR.get(b.id); } };
+  img.style.aspectRatio = AR.get(b.id);
   if (src && img.getAttribute("src") !== src) img.src = src;
   el.querySelector(".cap b").textContent = b.name || "ไม่ระบุชื่อ";
   el.querySelector(".cap i").textContent = b.dept || "";
@@ -111,13 +117,14 @@ function tick(now) {
       rot = Math.sin(t * 0.9 + p.ph) * 8 + Math.cos(a) * 6;
       z = 10 + Math.round(d * 100);
     }
-    const w = base * sc;
+    const w = base * sc * Math.sqrt((AR.get(p.id) || 4 / 3) * 0.75);
     // with questions shown, fade boards out before they reach the QR in the bottom-right corner
     el.style.opacity = S.ask ? Math.max(0, Math.min(1, (0.8 * W - (x + w / 2)) / (0.05 * W))) : 1;
     el.style.width = w + "px";
     el.style.fontSize = Math.max(7, w * 0.085) + "px";
     el.style.zIndex = z;
-    el.style.transform = `translate(${x - w / 2}px, ${y - w * 0.55}px) rotate(${rot}deg)`;
+    const hEst = w * (0.88 / (AR.get(p.id) || 4 / 3) + 0.28); // photo + caption, so tall boards stay centred
+    el.style.transform = `translate(${x - w / 2}px, ${y - hEst / 2}px) rotate(${rot}deg)`;
   }
   requestAnimationFrame(tick);
 }
