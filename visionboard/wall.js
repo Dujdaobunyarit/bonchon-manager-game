@@ -4,7 +4,7 @@ const CHIPC = { "Marketing": "var(--yellow)", "P&C": "var(--pink)", "L&D": "var(
 const $ = (id) => document.getElementById(id);
 // GitHub Pages lets browsers keep index.html for 10 minutes. If such an old page loaded this newer script,
 // the styles and the code don't match: reload once at a fresh address to get the page that goes with it.
-const BUILD = "2026120313"; // keep equal to wall.js?v= in index.html
+const BUILD = "2026120314"; // keep equal to wall.js?v= in index.html
 (() => {
   const v = ((document.currentScript?.src || "").match(/[?&]v=(\d+)/) || [])[1];
   if (!v || v === BUILD) return;
@@ -104,7 +104,8 @@ function layout() {
     : "ยังไม่มีบอร์ดบนกระดาน กด “ปักบอร์ดของฉัน” เพื่อเป็นคนแรก";
 }
 // spotlight: every few seconds one board glides to the middle at a size the whole room can read
-const SPOT_MS = 6500, SPOT_GROW = 700, spot = { i: -1, id: null, start: 0 };
+const SPOT_MS = 6500, NEW_MS = 5000, SPOT_GROW = 700, spot = { i: -1, id: null, start: 0, isNew: false };
+const spotQueue = []; // ids of boards that just arrived; the last one is the newest
 const ease = (v) => v * v * (3 - 2 * v);
 function tick(now) {
   // the more boards, the smaller each one, so 60+ boards still read as a wall instead of a pile
@@ -112,11 +113,17 @@ function tick(now) {
   const t = reduce ? 0 : now / 1000, base = dens * (S.ask ? W * 0.11 : W * (W < 600 ? 0.22 : W < 900 ? 0.17 : 0.13));
   let k = 0;
   if (S.spotOn && placed.length) {
-    if (!spot.id || now - spot.start > SPOT_MS || !placed.some((p) => p.id === spot.id)) {
-      spot.i = (spot.i + 1) % placed.length; spot.id = placed[spot.i].id; spot.start = now;
+    while (spotQueue.length && !placed.some((p) => p.id === spotQueue[spotQueue.length - 1])) spotQueue.pop();
+    // a newcomer cuts the regular round short: the current board shrinks back, then the new one comes up
+    if (spotQueue.length && !spot.isNew && spot.id && now - spot.start >= SPOT_GROW && now - spot.start < SPOT_MS - SPOT_GROW) spot.start = now - (SPOT_MS - SPOT_GROW);
+    if (!spot.id || now - spot.start > (spot.isNew ? NEW_MS : SPOT_MS) || !placed.some((p) => p.id === spot.id)) {
+      const prev = boatEls.get(spot.id); if (prev) prev.classList.remove("isNew");
+      if (spotQueue.length) { spot.id = spotQueue.pop(); spot.isNew = true; boatEls.get(spot.id)?.classList.add("isNew"); }
+      else { spot.i = (spot.i + 1) % placed.length; spot.id = placed[spot.i].id; spot.isNew = false; }
+      spot.start = now;
     }
     const e = now - spot.start;
-    k = reduce ? 1 : ease(Math.min(1, e / SPOT_GROW, (SPOT_MS - e) / SPOT_GROW));
+    k = reduce ? 1 : ease(Math.max(0, Math.min(1, e / SPOT_GROW, ((spot.isNew ? NEW_MS : SPOT_MS) - e) / SPOT_GROW)));
   }
   for (const p of placed) {
     const el = boatEls.get(p.id); if (!el) continue;
@@ -226,7 +233,10 @@ async function refresh() {
       S.deck = Array.isArray(m.deck) ? m.deck : [];
       if (S.siteMode === "personal" || S.deckOpen) {
         const data = await rpc("vb_list", { p_key: KEY });
-        S.boards = new Map((data.boards || []).map((b) => [b.id, b]));
+        const fresh = new Map((data.boards || []).map((b) => [b.id, b]));
+        // boards that arrived since the last look go to the front of the spotlight (newest first)
+        if (S.boardsSeen) for (const id of fresh.keys()) if (!S.boards.has(id) && !spotQueue.includes(id)) spotQueue.push(id);
+        S.boardsSeen = true; S.boards = fresh;
         S.loaded = true; layout(); if (S.openId) renderDetail();
       }
       S.loaded = true; $("note").hidden = true;
