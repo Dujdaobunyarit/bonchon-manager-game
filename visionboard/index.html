@@ -208,7 +208,7 @@ textarea { resize: vertical; min-height: 60px; }
 .stage.withAsk .hud { top: auto; bottom: 3%; left: 2.5%; }
 
 /* ---- presentation mode (event deck, 16:9, navy) ---- */
-.deck { position: fixed; inset: 0; z-index: 700; background: #05070f; display: grid; grid-template-rows: 1fr auto; }
+.deck { position: fixed; inset: 0; z-index: 700; background: #05070f; display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); }
 .deckArea { container-type: size; min-height: 0; display: grid; place-items: center; }
 .deckSlide { position: relative; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; max-width: 100%; overflow: hidden; background: #192139; container-type: inline-size; }
 .dImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
@@ -221,6 +221,8 @@ textarea { resize: vertical; min-height: 60px; }
 .dMode { background: var(--yellow); color: var(--navy); border-color: var(--yellow); }
 .dCount { min-width: 4.5em; text-align: center; font-variant-numeric: tabular-nums; }
 .dSpacer { flex: 1; }
+@media (max-width: 560px) { .deckBar { gap: 6px; padding-left: 8px; padding-right: 8px; flex-wrap: wrap; justify-content: center; }
+  .dbtn { font-size: 13px; padding: 6px 9px; white-space: nowrap; } .dSpacer { display: none; } .dCount { min-width: 3.5em; } }
 .dTeam { position: absolute; inset: 0; background: #192139 center / cover no-repeat; display: grid; grid-template-rows: auto 1fr auto; gap: 2.2cqw;
   padding: 6.4cqw 4.4cqw 7cqw; color: #fff; }
 .dTeam h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 3.6cqw; line-height: 1.15; }
