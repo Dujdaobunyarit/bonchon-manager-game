@@ -4,7 +4,7 @@ const CHIPC = { "Marketing": "var(--yellow)", "P&C": "var(--pink)", "L&D": "var(
 const $ = (id) => document.getElementById(id);
 // GitHub Pages lets browsers keep index.html for 10 minutes. If such an old page loaded this newer script,
 // the styles and the code don't match: reload once at a fresh address to get the page that goes with it.
-const BUILD = "2026120312"; // keep equal to wall.js?v= in index.html
+const BUILD = "2026120313"; // keep equal to wall.js?v= in index.html
 (() => {
   const v = ((document.currentScript?.src || "").match(/[?&]v=(\d+)/) || [])[1];
   if (!v || v === BUILD) return;
@@ -127,7 +127,7 @@ function tick(now) {
       // with the questions row on top, boards drift below it and stop short of the QR corner
       const AW = S.ask ? 0.86 * W : W;
       x = (u * L - 0.15) * AW;
-      y = S.ask ? H * (S.navy ? 0.53 + p.depth * 0.27 : 0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
+      y = S.ask ? H * (S.navy ? 0.52 + p.depth * 0.24 : 0.47 + p.depth * 0.33) + Math.sin(t * 1.1 + p.ph) * H * 0.008
                 : H * (0.36 + p.depth * 0.42) + Math.sin(t * 1.1 + p.ph) * H * 0.008;
       rot = Math.sin(t * 0.7 + p.ph) * 7;
       z = 10 + Math.round(p.depth * 100);
